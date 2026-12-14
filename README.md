@@ -71,3 +71,9 @@ Natural beauty comes from relief, coasts, rivers, lakes, deltas and islands. Hos
 Open Learn to start one study per turn using your action. Each study occupies 10% of the current population for ten turns. Studies in different subjects can overlap. Students still need food and do not produce goods. Completion releases the students and permanently adds one level. Repeat a subject to deepen mastery indefinitely.
 
 Independent study earns one knowledge point per turn. A more advanced embassy partner can teach through goodwill, barter or reciprocal instruction. Teaching preserves knowledge. Each learner supplies its own students. Instruction, travel exposure and Education can increase points earned per turn. All studies take the same ten turns.
+
+## 6 · Diplomatic Corps
+
+Select any nation and open its foreign minister's profile. Heads of state stay offscreen. Forty portraits are shuffled independently of cities and policy. Ministers receive gender-matched first names and independent surnames from international pools. The world seed preserves these assignments. Separate draws determine negotiating style, temperament, patience and candor. Appearance and names never enter decisions.
+
+Direct exchanges reveal traits and create a shared record. The profile keeps up to twelve recent entries. Rapport affects embassy and trade terms separately from national trust. Earlier saves start with empty diplomatic records. Ministers remain in office indefinitely in this release.
