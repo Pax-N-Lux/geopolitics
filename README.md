@@ -51,3 +51,9 @@ The sender spends one action and loses 1% of its population (rounded, minimum 10
 ## Embassy requests
 
 An AI host starts with an 85% acceptance chance, adjusted for sociability, caution, its trust in the sender, the sender's reputation and an existing embassy in the opposite direction. Odds are capped at 98% and floored at 10%. A request uses one action. Only accepted requests cost population. Incoming requests wait in Reports until you accept or decline them, without using your action.
+
+## Embassy staffing
+
+After opening, each embassy abroad assigns 0.1% of the sender’s current population, rounded to the nearest person with a minimum of 10 before the Diplomacy discount of 50%. Assigned personnel remain residents and consume food. Their share of domestic production is unavailable, with fractional losses carried forward. Hosts pay nothing. View the totals in Dashboard.
+
+Select a host and choose Close embassy at any time without spending an action. This returns staff to production immediately and ends live intelligence. The opening cost stays spent. Closing the last embassy between two countries ends their routes and outstanding trade offers. Existing saves use the same staffing rules.
