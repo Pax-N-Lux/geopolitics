@@ -3,10 +3,11 @@
 <title>Geopolitics · World atlas</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#061827;color:#f9edd3;font:14px system-ui}header,footer,form,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{padding:12px 2vw;background:#091e30;border-bottom:1px solid #96774a}h1{margin:0 auto 0 0;font:30px Georgia;color:#ffdc92}small,label{color:#bfcfd3;font:12px system-ui}button,input,select{background:#102e41;color:inherit;border:1px solid #466071;padding:9px 12px;border-radius:5px;font:14px system-ui;cursor:pointer}button:hover,select:hover{border-color:#efce84}input{width:110px;cursor:text}#generate{background:linear-gradient(#ffe3a0,#e4b45e);color:#112537;font-weight:bold}
-form{padding:14px 2vw;border-bottom:1px solid #486173}form[hidden]{display:none}label{display:grid;gap:4px}select{color:white}main{position:relative;overflow:hidden;background:#5599d0;height:calc(100dvh - 127px);min-height:340px}canvas{display:block;touch-action:none;cursor:grab}nav,aside{position:absolute;bottom:16px;background:#071e2eef;border:1px solid #927845;border-radius:6px;padding:8px;right:2vw;gap:5px}aside{left:2vw;right:auto;padding:12px 16px;max-width:55%;line-height:1.6}b{color:#ffda8b}footer{border-top:1px solid #927845;font-size:13px}#summary{margin-right:auto}a{color:#ffd689;text-decoration:none} @media(max-width:750px){main{height:63dvh}h1{width:100%}header{gap:7px}aside{font-size:12px;bottom:66px;max-width:95%}button{padding:8px}}
+form{padding:14px 2vw;border-bottom:1px solid #486173}form[hidden]{display:none}label{display:grid;gap:4px}select{color:white}main{position:relative;overflow:hidden;background:#5599d0;height:calc(100dvh - 127px);min-height:340px}canvas{display:block;touch-action:none;cursor:grab}aside{z-index:2}nav,aside{position:absolute;bottom:16px;background:#071e2eef;border:1px solid #927845;border-radius:6px;padding:8px;right:2vw;gap:5px}aside{left:2vw;right:auto;padding:12px 16px;max-width:55%;line-height:1.6}b{color:#ffda8b}footer{border-top:1px solid #927845;font-size:13px}#summary{margin-right:auto}a{color:#ffd689;text-decoration:none} @media(max-width:750px){main{height:63dvh}h1{width:100%}header{gap:7px}aside{font-size:12px;bottom:66px;max-width:95%}button{padding:8px}}
 #generate{background:#102e41;color:#f9edd3}#end{background:#ffd587;color:#092437;font-weight:bold}#warning{color:#ffce8f;font-size:13px}#turn{font:20px Georgia}#info{top:12px;bottom:auto;max-height:calc(100% - 26px);overflow:auto;width:300px;max-width:94%;font-size:14px;border-radius:10px;box-shadow:0 10px 32px #0016}#close{float:right;padding:4px 10px}h2{font:26px Georgia;margin:0;color:#ffdc92}h3{color:#f8ce81;text-transform:uppercase;font-size:11px;letter-spacing:1.5px;margin:12px 0 3px;border-top:1px solid #466071;padding-top:9px}.pair{display:flex;justify-content:space-between}.risk{color:#ffb795}.safe{color:#94deb1}#focus{width:100%;margin:6px 0}#focus[aria-pressed=true]{border-color:#ffce8f}#summary{font-size:12px}
+dialog{background:#092437;color:#fff4df;border:1px solid #ffc974;max-width:min(90vw,480px)}dialog::backdrop{background:#00142499}button:disabled{cursor:default}#info button{margin-top:6px}#info select{width:58%}#info input{width:35%}header,footer{gap:7px}header button,footer select{padding:8px;font-size:13px}main{flex:1;min-height:320px}body{display:flex;flex-direction:column;min-height:100dvh;height:100dvh}header,footer,form{flex-shrink:0}
 </style>
-<header><h1>✧ Geopolitics</h1><b id="turn"></b><button id="warning"></button><button id="end">End turn ›</button><button id="settings">World settings ▾</button><button id="generate">Generate new world</button></header>
+<header><h1>✧ Geopolitics</h1><b id="turn"></b><button id="warning"></button><button id="observe">Observe</button><button id="news" hidden>Reports</button><button id="end">End turn ›</button><button id="settings">World settings ▾</button><button id="generate">Generate new world</button></header>
 <form hidden id="options">
 <label>Seed<input id="key" maxlength="48" value="Meridian"></label>
 <label>Nations<select id="count"><option>10<option selected>20<option>30<option>40</select></label>
@@ -16,7 +17,7 @@ form{padding:14px 2vw;border-bottom:1px solid #486173}form[hidden]{display:none}
 <button>Apply settings</button></form>
 <main><canvas id="atlas" aria-label="World map. Drag to pan, scroll to zoom or select a nation below."></canvas>
 <aside id="info" hidden></aside><nav><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></nav></main>
-<footer><span id="summary"></span><select id="view" aria-label="Map layer"><option>Political<option>Food<option>Population<option>Resources<option>Talents</select><select id="pick" aria-label="Inspect nation"></select><button id="layer">Hide borders</button><a id="download" download="Geopolitics.png">Save PNG ↓</a></footer>
+<dialog id="journal"><button onclick="this.parentElement.close()">Close</button><div id="reports"></div></dialog><footer><select aria-label="Trade routes" id="paths"><option value="Mine">My routes<option value="Known">Known routes<option value="Off">Hide routes</select><span id="summary"></span><select id="view" aria-label="Map layer"><option>Political<option>Food<option>Population<option>Resources<option>Talents</select><select id="pick" aria-label="Inspect nation"></select><button id="layer">Hide borders</button><a id="download" download="Geopolitics.png">Save PNG ↓</a></footer>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('atlas'),ctx=canvas.getContext('2d');
@@ -229,6 +230,7 @@ function shade(dist,rand){
    [r,g,b]=political?t.color:[151,164,107];
    r+=value;g+=value;b+=value;
    if(political&&dist[k]<=1){r=246;g=225;b=176}
+   if(political&&dist[k]<=3&&t.id===player){r=255;g=191;b=36}
    if(political&&dist[k]===2){r*=.7;g*=.7;b*=.7}
   }
   d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=255;
@@ -238,7 +240,7 @@ function shade(dist,rand){
 let turn=1;
 const fmt=n=>n.toLocaleString('en-US');
 function populate(){
- turn=1;
+ turn=1;player=-1;observer=false;spent=false;events=[];offers=[];routes=[];$('paths').value="Mine";
  const random=randomSource(seed+'-economy'),choice=a=>a[Math.floor(random()*a.length)];
  const ranked=nations.map(t=>[t.id,random()]).sort((a,b)=>a[1]-b[1]);
  const vulnerable=new Set(ranked.slice(0,Math.round(nations.length/4)).map(x=>x[0]));
@@ -247,7 +249,7 @@ function populate(){
  for(const t of nations){
   const wet=t.river||t.lake, mountain=t.high>t.area*.17;
   t.initial=t.pop=30000+Math.floor(random()*145000);
-  t.change=0;t.focus=false;
+  t.change=0;t.focus=false;t.missions=new Set();t.imports={};
   t.staple=choice(['Grain','Cattle',...(wet?['Rice','Rice','Grain']:[]),...(t.lake||t.coast?['Fish','Fish']:[])]);
   t.good=choice(mountain?['Iron','Copper','Iron','Timber']:['Timber','Timber','Copper','Iron']);
   t.luxury=choice(t.coast?['Salt','Honey','Wine']:['Honey','Wine']);
@@ -267,47 +269,171 @@ function forecast(t){
  const output=Math.round(Math.ceil(t.initial/1000)*workers*t.yieldRate*(t.focus?1.25:1));
  const material=Math.round(t.initial/14000*workers*(t.skills.includes('Engineering')?1.25:1)*(t.focus? .5:1));
  const lux=Math.round(t.initial/22000*workers*(t.focus? .5:1));
- const net=output-need;
+ let net=output-need;
+ for(const r of routes){
+  if(!involves(r,t.id))continue;
+  net+=(r.a===t.id?1:-1)*((r.h==='food'?r.p:0)-(r.g==='food'?r.q:0));
+ }
  return {need,output,net,material,lux,remaining:net<0?Math.floor(t.food/-net):Infinity};
 }
-function advance(){
+// A mission grants information only to its sender.
+let player=-1,observer=false,spent=false,routes=[],offers=[],events=[];
+const me=()=>nations[player];
+const known=t=>observer||t.id===player||!!me()?.missions.has(t.id);
+const goods=t=>({food:t.staple,material:t.good,lux:t.luxury});
+const involves=(r,id)=>r.a===id||r.b===id;
+const partner=(r,id)=>r.a===id?r.b:r.a;
+const paired=(a,b)=>routes.some(r=>involves(r,a)&&involves(r,b));
+const terms=r=>nations[r.a].name+' sends '+r.q+' '+goods(nations[r.a])[r.g]+' for '+r.p+' '+goods(nations[r.b])[r.h]+' from '+nations[r.b].name+' each turn · '+r.left+' turns';
+function log(msg){events.unshift('T'+turn+' · '+msg);events.length=Math.min(events.length,12)}
+function openDeal(r){
+ if(paired(r.a,r.b)||!nations[r.a].missions.has(r.b))return;
+ routes.push(r);
+ if(involves(r,player)||observer)log('Agreed · '+terms(r));
+}
+function spare(t,k){
+ const f=forecast(t);
+ let available=k==='food'?f.net:f[k];
+ for(const r of routes){
+  if(r.a===t.id&&r.g===k)available-=r.q;
+  if(r.b===t.id&&r.h===k)available-=r.p;
+ }
+ return available;
+}
+function aidOffer(a,b){
+ const p=Math.min(12,-forecast(a).net,spare(b,'food'),3*spare(a,'material'));
+ if(p<=0)return;
+ return {a:a.id,b:b.id,g:'material',q:Math.ceil(p/3),h:'food',p,left:10};
+}
+function computers(){
  for(const t of nations){
-  const f=forecast(t),missing=Math.max(0,-t.food-f.net);
-  t.food=Math.max(0,t.food+f.net);
-  t.material+=f.material;t.lux+=f.lux;
+  if(t.id===player)continue;
+  const needy=forecast(t).net<0;
+  if(needy&&!t.focus){t.focus=true;continue}
+  const contacts=[...t.missions].map(i=>nations[i]);
+  if(needy){
+   const deal=contacts.filter(b=>b.id!==player&&!paired(t.id,b.id)).map(b=>aidOffer(t,b)).find(Boolean);
+   if(deal){openDeal(deal);continue}
+  }
+  if(t.missions.size<5){
+   const choices=nations.filter(b=>b!==t&&b.id!==player&&!t.missions.has(b.id));
+   if(choices.length)t.missions.add(choices[(t.id*7+turn)%choices.length].id);
+  }
+ }
+}
+function deliver(t,key,amount,kind){
+ if(key==='food')t.food+=amount;
+ else t.imports[kind]=(t.imports[kind]||0)+amount;
+}
+function advance(){
+ if(!me()&&!observer)return;
+ offers=[];
+ computers();
+ for(const t of nations){
+  const f=forecast(t);t.food+=f.output;t.material+=f.material;t.lux+=f.lux;
+ }
+ routes=routes.filter(r=>{
+  const a=nations[r.a],b=nations[r.b],report=observer||involves(r,player);
+  if(a[r.g]<r.q||b[r.h]<r.p){if(report)log('Supply failed · '+a.name+' / '+b.name);return false}
+  a[r.g]-=r.q;b[r.h]-=r.p;
+  deliver(b,r.g,r.q,goods(a)[r.g]);deliver(a,r.h,r.p,goods(b)[r.h]);
+  if(!--r.left){if(report)log('Expired · '+a.name+' / '+b.name);return false}
+  return true;
+ });
+ for(const t of nations){
+  const f=forecast(t),missing=Math.max(0,f.need-t.food);
+  t.food=Math.max(0,t.food-f.need);
   const growth=missing?-Math.min(.05,missing/f.need*.25):f.net>0?(t.skills.includes('Medicine')? .006:.004):0;
   t.change=Math.max(1-t.pop,Math.round(t.pop*growth));t.pop+=t.change;
  }
- turn++;update();select(selected);draw();
+ turn++;spent=false;
+ if(me())for(const i of me().missions){
+  if(paired(player,i))continue;
+  const b=nations[i],r=aidOffer(me(),b)||aidOffer(b,me());
+  if(r){b.missions.add(player);offers.push(r);break}
+ }
+ refresh();
 }
+function refresh(){update();select(selected);draw()}
 function update(){
  $('turn').textContent='Turn '+turn;
- const list=nations.filter(t=>forecast(t).net<0).sort((a,b)=>forecast(a).remaining-forecast(b).remaining);
- $('warning').textContent=list.length?list.length+' food deficits · '+(forecast(list[0]).remaining||'No')+' turns of food cover · '+list[0].name:'All nations supplied';
- $('warning').disabled=!list.length;
- $('warning').onclick=()=>{select(list[0].id);draw()};
+ $('observe').hidden=!!me()||observer;
+ $('end').disabled=!me()&&!observer;
+ $('end').textContent=spent?'Finish turn ›':'End turn ›';
+ $('warning').disabled=!me();
+ $('warning').textContent=observer?'Observer':me()?'★ '+me().name+' · '+fmt(me().pop)+' · '+me().missions.size+(me().missions.size===1?' embassy':' embassies')+(forecast(me()).net<0?' · Food cover '+forecast(me()).remaining+' turns':''):'Choose a nation on the map';
+ $('warning').onclick=()=>{select(player);draw()};
+ $('news').hidden=!events.length&&!offers.length;
+ $('news').textContent=offers.length?'Trade offer':'Reports';
+}
+$('observe').onclick=()=>{observer=true;$('paths').value='Known';refresh()};
+$('news').onclick=()=>{
+ $('reports').innerHTML=offers.map((r,i)=>'<p>'+terms(r)+'</p><button data-accept="'+i+'">Accept</button> <button data-reject="'+i+'">Decline</button>').join('')+events.map(m=>'<p>'+m+'</p>').join('');
+ $('journal').showModal();
+};
+$('reports').onclick=e=>{
+ const d=e.target.dataset,i=d.accept??d.reject;
+ if(i===undefined)return;
+ const [r]=offers.splice(+i,1);
+ if(d.accept!==undefined)openDeal(r);
+ $('journal').close();refresh();
+};
+function tradePanel(t){
+ const link=routes.find(r=>involves(r,t.id)&&involves(r,player));
+ if(link)return '<h3>Active route</h3>'+terms(link);
+ if(spent)return '<p>Action used. Finish the turn to negotiate.</p>';
+ function field(side,n){
+  return '<div class="pair"><select aria-label="'+side+' resource" id="'+side+'">'+Object.entries(goods(n)).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select><input aria-label="'+side+' amount" id="'+side+'Qty" type="number" min="1" max="999" value="1"></div>';
+ }
+ return '<h3>Offer per turn</h3>'+field('give',me())+'<h3>Request per turn</h3>'+field('get',t)+'<p>Turns <input type="number" min="1" max="100" value="10" id="duration"></p><button id="propose">Propose trade</button><p id="reply"></p>';
+}
+function propose(t){
+ const r={a:player,b:t.id,g:$('give').value,h:$('get').value,q:+$('giveQty').value,p:+$('getQty').value,left:+$('duration').value};
+ const reply=msg=>$('reply').textContent=msg;
+ if(!['giveQty','getQty','duration'].every(k=>$(k).value&&$(k).checkValidity()))return reply('Use whole quantities 1–999 and durations 1–100.');
+ if(r.g===r.h&&goods(t)[r.h]===goods(me())[r.g])return reply('Choose two different goods.');
+ if(r.q>me()[r.g]+forecast(me())[r.g==='food'?'output':r.g])return reply('Your first shipment would exceed supply.');
+ const capacity=spare(t,r.h);
+ if(capacity<=0)return reply(t.name+' declined. No surplus available.');
+ const worth={food:1,material:3,lux:4};
+ const ask=Math.floor(r.q*worth[r.g]/worth[r.h]);
+ if(r.p>Math.min(ask,capacity)){
+  $('getQty').value=Math.min(r.p,capacity);
+  $('giveQty').value=Math.ceil(+$('getQty').value*worth[r.h]/worth[r.g]);
+  return reply('Counteroffer shown above. Submit again to accept or revise.');
+ }
+ openDeal(r);offers=offers.filter(o=>!involves(o,t.id));spent=true;refresh();
 }
 function detail(t){
+ if(!known(t))return '<button id="close">×</button><h2>'+t.name+'</h2>'+
+ (!me()?'<button id="lead">Lead '+t.name+'</button>':spent?'Finish this turn before sending an embassy.':'<button id="send">Establish embassy · 1 action</button>');
  const f=forecast(t);
  const status=f.net<0?(f.remaining?f.remaining+' full turns of cover':'Food shortage next turn'):f.net?'Surplus':'Balanced';
  const row=(name,value)=>'<div class="pair"><span>'+name+'</span><strong>'+value+'</strong></div>';
  return '<button id="close" aria-label="Close">×</button><h2>'+t.name+'</h2>'+
+ (me()&&player!==t.id?'<b>Embassy established</b>'+tradePanel(t)+'<hr>':'')+
  [t.coast?'Coastal':'Landlocked',t.river&&'River',t.lake&&'Lake',t.delta&&'Delta',(100*t.area/land.length).toFixed(1)+'% of land'].filter(Boolean).join(' · ')+
  row('Population',fmt(t.pop)+' ('+(t.change>0?'+':'')+fmt(t.change)+')')+
  '<h3>'+t.staple+' · staple</h3>'+row('Production / demand',f.output+' / '+f.need)+row('Balance per turn',(f.net>0?'+':'')+f.net)+row('Reserves',fmt(t.food))+
  '<div class="'+(f.net<0?'risk':'safe')+'">'+status+'</div>'+
- '<button id="focus" aria-pressed="'+t.focus+'">'+(t.focus?'Restore normal output':'Prioritize food')+'</button><br><small>Food priority raises staple output 25% and halves other production.</small>'+
+ (player===t.id?'<button id="focus" aria-pressed="'+t.focus+'">'+(t.focus?'Restore normal output':'Prioritize food')+'</button><br><small>Food priority raises staple output 25% and halves other production.</small>':'')+
  '<h3>Stores · output per turn</h3>'+row(t.good,fmt(t.material)+' · +'+f.material)+row(t.luxury,fmt(t.lux)+' · +'+f.lux)+
+ Object.entries(t.imports).map(([name,q])=>row(name+' imported',fmt(q))).join('')+
  '<h3>Native talents</h3>'+t.skills.join(' · ')+'<h3>Land borders</h3>'+([...t.neighbors].map(i=>nations[i].name).join(', ')||'None');
 }
 $('info').onclick=e=>{
  if(e.target.id==='close')select(-1);
- if(e.target.id==='focus'){const t=nations[selected];t.focus=!t.focus;update();select(selected)}
+ const id=e.target.id;
+ if(id==='lead'&&!observer&&!me()){player=selected;repaint();refresh();fit()}
+ if(id==='send'&&me()&&!spent){me().missions.add(selected);spent=true;refresh()}
+ if(id==='propose'&&!spent)propose(nations[selected]);
+ if(id==='focus'&&selected===player){const t=nations[selected];t.focus=!t.focus;update();select(selected)}
  draw();
 };
 $('end').onclick=advance;
 $('view').onchange=draw;
 function caption(t){
+ if(!known(t))return "";
  switch($('view').value){
  case 'Population':return fmt(t.pop);
  case 'Resources':return [t.staple,t.good,t.luxury].join(' · ');
@@ -316,7 +442,33 @@ function caption(t){
  default:return '';
  }
 }
+let paths=[];
+function routeLines(c,s,x,y){
+ const all=$('paths').value==='Known';
+ paths=[];
+ if($('paths').value==='Off')return;
+ c.save();
+ for(const r of routes){
+  const a=nations[r.a],b=nations[r.b],mine=involves(r,player);
+  if(!mine&&!(all&&known(a)&&known(b)))continue;
+  const path=new Path2D();
+  path.moveTo(x+s*a.x,y+s*a.y);
+  path.quadraticCurveTo(x+s*((a.x+b.x)/2+(b.y-a.y)*.17),y+s*((a.y+b.y)/2-(b.x-a.x)*.17),x+s*b.x,y+s*b.y);
+  paths.push({path,r});
+  c.setLineDash([]);c.strokeStyle='#15273fcc';c.lineWidth=4;c.stroke(path);
+  c.setLineDash([9,5]);c.lineDashOffset=-performance.now()/60;c.lineWidth=2.5;c.strokeStyle=mine?'#ffdb68':'#fff';c.stroke(path);
+ }
+ c.restore();
+}
+$('paths').onchange=draw;
+setInterval(()=>{if(paths.length&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches)draw()},100);
+function routeAt(x,y){
+ ctx.save();ctx.lineWidth=12;
+ const found=paths.find(p=>ctx.isPointInStroke(p.path,x,y));
+ ctx.restore();return found?.r;
+}
 function labels(c,s,x,y){
+ routeLines(c,s,x,y);
  if(!political&&$('view').value==='Political')return;
  const boxes=[];
  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
@@ -324,8 +476,9 @@ function labels(c,s,x,y){
   const px=t.x*s+x,py=t.y*s+y;
   const size=Math.max(12,Math.min(38,(11+Math.sqrt(t.area)*.053)*Math.sqrt(s)));
   c.font='bold '+size+'px Georgia';
+  const title=(t.id===player?'★ ':me()?.missions.has(t.id)?'🏛 ':'')+t.name;
   const extra=caption(t),titleFont=c.font;
-  let w=c.measureText(t.name).width/2+5;
+  let w=c.measureText(title).width/2+5;
   if(extra){c.font='bold 12px system-ui';w=Math.max(w,c.measureText(extra).width/2+6);c.font=titleFont}
   let a=px,b=py;
   for(let j=0;j<900;j++){
@@ -339,7 +492,7 @@ function labels(c,s,x,y){
    c.strokeStyle='#ffeebf';c.lineWidth=1.5;c.beginPath();c.moveTo(a,b);c.lineTo(px,py);c.stroke();
   }
   c.strokeStyle=t.id===selected?'#062134':'#ffefcece';c.lineWidth=3;
-  c.strokeText(t.name,a,b);c.fillStyle=t.id===selected?'#ffda82':'#15202b';c.fillText(t.name,a,b);
+  c.strokeText(title,a,b);c.fillStyle=t.id===selected?'#ffda82':'#15202b';c.fillText(title,a,b);
   if(extra){
    c.font='bold 12px system-ui';const cy=b+size*.6+10;
    c.fillStyle='#082238ed';c.fillRect(a-w,cy-9,2*w,18);
@@ -386,6 +539,8 @@ canvas.onpointerup=e=>{
  if(Math.hypot(x-drag[0],y-drag[1])<5){
   const a=Math.floor((x-ox)/scale),b=Math.floor((y-oy)/scale);
   const hit=political&&nations.find(({hit:h})=>Math.abs(x-h.a)<h.w&&Math.abs(y-h.b)<h.size*.6);
+  const route=!hit&&routeAt(x,y);
+  if(route){$('reports').textContent=terms(route);$('journal').showModal();drag=null;return}
   select(hit?hit.id:a>=0&&a<W&&b>=0&&b<H?owner[b*W+a]:-1);draw();
  }
  drag=null;
@@ -402,5 +557,5 @@ $('download').onclick=e=>{
  const c=out.getContext('2d');c.drawImage(base,0,0);labels(c,1,0,0);draw();
  e.currentTarget.href=out.toDataURL();
 };
-window.onresize=fit;generate();
+new ResizeObserver(fit).observe(canvas.parentElement);window.onresize=fit;generate();
 </script></html>
