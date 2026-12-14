@@ -3,7 +3,7 @@
 <title>Geopolitics · World atlas</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#061827;color:#f9edd3;font:14px system-ui}header,footer,form,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{padding:12px 2vw;background:#091e30;border-bottom:1px solid #96774a}h1{margin:0 auto 0 0;font:30px Georgia;color:#ffdc92}small,label{color:#bfcfd3;font:12px system-ui}button,input,select{background:#102e41;color:inherit;border:1px solid #466071;padding:9px 12px;border-radius:5px;font:14px system-ui;cursor:pointer}button:hover,select:hover{border-color:#efce84}input{width:110px;cursor:text}#generate{background:linear-gradient(#ffe3a0,#e4b45e);color:#112537;font-weight:bold}
-form{padding:14px 2vw;border-bottom:1px solid #486173}form[hidden]{display:none}label{display:grid;gap:4px}select{color:white}main{position:relative;overflow:hidden;background:#042534;height:calc(100dvh - 127px);min-height:340px}canvas{display:block;touch-action:none;cursor:grab}nav,aside{position:absolute;bottom:16px;background:#071e2eef;border:1px solid #927845;border-radius:6px;padding:8px;right:2vw;gap:5px}aside{left:2vw;right:auto;padding:12px 16px;max-width:55%;line-height:1.6}b{color:#ffda8b}footer{border-top:1px solid #927845;font-size:13px}#summary{margin-right:auto}a{color:#ffd689;text-decoration:none} @media(max-width:750px){main{height:63dvh}h1{width:100%}header{gap:7px}aside{font-size:12px;bottom:66px;max-width:95%}button{padding:8px}}
+form{padding:14px 2vw;border-bottom:1px solid #486173}form[hidden]{display:none}label{display:grid;gap:4px}select{color:white}main{position:relative;overflow:hidden;background:#5599d0;height:calc(100dvh - 127px);min-height:340px}canvas{display:block;touch-action:none;cursor:grab}nav,aside{position:absolute;bottom:16px;background:#071e2eef;border:1px solid #927845;border-radius:6px;padding:8px;right:2vw;gap:5px}aside{left:2vw;right:auto;padding:12px 16px;max-width:55%;line-height:1.6}b{color:#ffda8b}footer{border-top:1px solid #927845;font-size:13px}#summary{margin-right:auto}a{color:#ffd689;text-decoration:none} @media(max-width:750px){main{height:63dvh}h1{width:100%}header{gap:7px}aside{font-size:12px;bottom:66px;max-width:95%}button{padding:8px}}
 </style>
 <header><h1>✧ Geopolitics</h1><button id="settings">World settings ▾</button><button id="generate">Generate new world</button></header>
 <form hidden id="options">
@@ -219,7 +219,7 @@ function shade(dist,rand){
   let r,g,b;
   if(!t){
    const q=Math.exp(z*2.4),s=dist[k]<14&&dist[k]%6===1?9:0;
-   r=4+q*20+s;g=34+q*77+s;b=53+q*72+s;
+   r=85+q*81+s;g=153+q*65+s;b=208+q*35+s;
    if(!hydro.sea[k]){r=14+q*25;g=95+q*67;b=155+q*44}
   }else{
    const relief=Math.max(-65,Math.min(65,((height[k+W+1]-height[k-W-1])*260+(height[k+3*W+3]-height[k-3*W-3])*110)))*(.5+Math.min(1,z));
