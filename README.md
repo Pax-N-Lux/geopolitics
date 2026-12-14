@@ -98,8 +98,18 @@ Ministers rotate individually after the first 60–100 turns and in pairs when a
 
 Choose a nation and open Relations. An embassy enables a proposal for 20 turns of mutual protection. The pact adds eight security points up to the ceiling, with no stacking, and protects the shared border. Incoming proposals appear in Reports.
 
-Neighbors can challenge a border at a cost of six reputation and reduced trust. During the three-turn dispute the claimant may withdraw and the respondent may request mediation. Arbitration weighs security and reputation. A successful claim can transfer up to 3% of the respondent's starting land. Each nation retains at least 60% of its starting area. Production scales with land. There is no elimination or victory condition.
+Regional ownership now governs territorial disputes. See Regions below.
 
 ## Optional hourly play
 
 World → Away play enables one simulated turn per elapsed hour since enabling or the last manual turn. The browser catches up when the saved world reopens or a hidden tab becomes visible. Stay in a single tab. Settings and saves are local to this browser. Queue up to 20 independent studies. Free turns start the first eligible queued subject in order, with normal labor costs. Unused actions pass. Manual play is the default.
+
+## Regions
+
+New maps start with three unoccupied regions, labeled with a diamond and their resource. They have no residents, output or government. Select one on the map or in the nation selector. Settlement moves 1,000 residents and consumes 10 food. Computers may settle neighboring regions after turn 14. Older worlds retain their existing land and population when first divided. Legacy pending arbitration is cleared.
+
+Zoom in for boundaries, then select land and expand Regions. Regions have population, terrain, local traditions, deposits and cohesion. Regional deposits add goods to national stores. National population changes are allocated proportionally among regions. A region carries its residents and their proportional share of the nation's inventory when it changes hands. Cohesion affects production, migration, and independence. Community support costs 20 food. A region can secede or be released independently.
+
+Embassy partners may exchange land or negotiate annexation for materials, food, or instruction plus food. Mutual trust of 75 and an active protection pact allow voluntary unification. A nation absorbed in full ceases to act. Its standing agreements end.
+
+A territorial war puts two neighboring regions at risk for three turns. Use Relations for ceasefire negotiations or cession. Security, regional cohesion and chance influence the outcome. Either side may gain territory, or the border may hold. Conquest begins with low cohesion. There is no protected homeland. If your nation disappears, observe or select another nation and choose Lead. The world continues without a score or winner.
