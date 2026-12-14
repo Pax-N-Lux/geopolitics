@@ -237,7 +237,6 @@ function shade(dist,rand){
 }
 let turn=1;
 const fmt=n=>n.toLocaleString('en-US');
-const icons={Grain:'🌾',Rice:'🍚',Fish:'🐟',Cattle:'🐄',Timber:'🌲',Iron:'⛏',Copper:'◆',Salt:'◇',Honey:'🍯',Wine:'🍇'};
 function populate(){
  turn=1;
  const random=randomSource(seed+'-economy'),choice=a=>a[Math.floor(random()*a.length)];
@@ -311,7 +310,7 @@ $('view').onchange=draw;
 function caption(t){
  switch($('view').value){
  case 'Population':return fmt(t.pop);
- case 'Resources':return [t.staple,t.good,t.luxury].map(k=>icons[k]).join(' ');
+ case 'Resources':return [t.staple,t.good,t.luxury].join(' · ');
  case 'Talents':return t.skills.join(' · ');
  case 'Food':{const f=forecast(t);return f.net<0?f.remaining+' turns left':'+'+f.net+' / turn'}
  default:return '';
@@ -329,7 +328,7 @@ function labels(c,s,x,y){
   let w=c.measureText(t.name).width/2+5;
   if(extra){c.font='bold 12px system-ui';w=Math.max(w,c.measureText(extra).width/2+6);c.font=titleFont}
   let a=px,b=py;
-  for(let j=0;j<100;j++){
+  for(let j=0;j<900;j++){
    a=px+Math.cos(2.4*j)*Math.sqrt(j)*10;b=py+Math.sin(2.4*j)*Math.sqrt(j)*9;
    if(a-w<x||a+w>x+W*s||b-size<y||b+size+(extra?18:0)>y+H*s)continue;
    if(!boxes.some(p=>Math.abs(p.a-a)<p.w+w&&Math.abs(p.b-b)<(size+p.size)*.62+(extra?24:6)))break;
