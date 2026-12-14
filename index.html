@@ -247,7 +247,7 @@ function shade(dist,rand){
 let turn=1;
 const fmt=n=>n.toLocaleString('en-US');
 function populate(){
- turn=1;player=-1;observer=false;spent=false;events=[];offers=[];routes=[];$('paths').value="Mine";
+ turn=1;pendingSpy=null;player=-1;observer=false;spent=false;events=[];offers=[];routes=[];$('paths').value="Mine";
  const random=randomSource(seed+'-economy'),choice=a=>a[Math.floor(random()*a.length)];
  const ranked=nations.map(t=>[t.id,random()]).sort((a,b)=>a[1]-b[1]);
  const vulnerable=new Set(ranked.slice(0,Math.round(nations.length/4)).map(x=>x[0]));
@@ -284,7 +284,7 @@ function forecast(t){
  return {need,output,net,material,lux,remaining:net<0?Math.floor(t.food/-net):Infinity};
 }
 // A mission grants information only to its sender.
-let player=-1,observer=false,spent=false,routes=[],offers=[],events=[];
+let pendingSpy=null,player=-1,observer=false,spent=false,routes=[],offers=[],events=[];
 const me=()=>nations[player];
 const known=t=>observer||t.id===player||!!me()?.missions.has(t.id);
 
@@ -374,7 +374,7 @@ let slot,config,restoring=false;
 const escapeText=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const fields=['intel','pop','food','material','lux','imports','change','focus','trust','rep','memory','series'];
 function snapshot(){
- return {version:4,leader:me()?.name||'Observer',config,turn,player,observer,spent,routes,offers,events,states:nations.map(t=>({
+ return {version:4,pendingSpy,leader:me()?.name||'Observer',config,turn,player,observer,spent,routes,offers,events,states:nations.map(t=>({
   ...Object.fromEntries(fields.map(k=>[k,t[k]])),missions:[...t.missions]}))};
 }
 function persist(){
@@ -394,6 +394,10 @@ function validate(d){
  const n=Number(d.config[1]),id=v=>nat(v)&&v<n;
  ok(nat(d.turn)&&d.turn>0&&typeof d.spent==='boolean'&&typeof d.observer==='boolean'&&(d.observer?d.player===-1:id(d.player)));
  ok(Array.isArray(d.states)&&d.states.length===n&&Array.isArray(d.events)&&d.events.every(m=>typeof m==='string'));
+ if(d.pendingSpy!=null){
+  const m=d.pendingSpy;
+  ok(!d.observer&&d.spent&&id(m.target)&&m.target!==d.player&&m.sent===d.turn&&focuses.includes(m.focus));
+ }
  for(const t of d.states){
   ok(['pop','food','material','lux','rep'].every(k=>nat(t[k]))&&t.pop&&Number.isSafeInteger(t.change)&&typeof t.focus==='boolean');
   ok(Array.isArray(t.missions)&&t.missions.every(id));
@@ -413,7 +417,7 @@ function restore(d,key){
  validate(d);restoring=true;
  try{
   settings.forEach((k,i)=>$(k).value=d.config[i]);generate();
-  slot=key;({turn,player,observer,spent,routes,offers,events}=d);
+  pendingSpy=d.pendingSpy??null;slot=key;({turn,player,observer,spent,routes,offers,events}=d);
   nations.forEach((t,i)=>{for(const k of fields)t[k]=d.states[i][k];t.missions=new Set(d.states[i].missions)});
   $('paths').value=observer?'Known':'Mine';repaint();update();fit();
  }finally{restoring=false}
@@ -518,6 +522,7 @@ function advance(){
   t.change=Math.max(1-t.pop,Math.round(t.pop*growth));t.pop+=t.change;
  }
  turn++;spent=false;
+ if(pendingSpy)resolveSpy();
  if(me())for(const i of me().missions){
   if(paired(player,i))continue;
   const b=nations[i],r=aidOffer(me(),b)||aidOffer(b,me());
@@ -532,7 +537,7 @@ function update(){
  $('turn').textContent='Turn '+turn;
  $('observe').hidden=!!me()||observer;
  $('end').disabled=!me()&&!observer;
- $('end').textContent=spent?'Finish turn ›':'End turn ›';
+ $('end').textContent=pendingSpy?'Finish turn · Spy away':spent?'Finish turn ›':'End turn ›';
  $('warning').disabled=!me();
  $('warning').textContent=observer?'Observer':me()?'★ '+me().name+' · '+fmt(me().pop)+' · '+me().missions.size+(me().missions.size===1?' embassy':' embassies')+(forecast(me()).net<0?' · Food cover '+forecast(me()).remaining+' turns':''):'Choose a nation on the map';
  $('warning').onclick=()=>{select(player);draw()};
@@ -706,7 +711,15 @@ function spy(t,focus='General'){
  const a=me();
  if(!a||!t||known(t)||spent)return;
  spent=true;
- const caught=randomSource(JSON.stringify([seed,'spy',turn,a.id,t.id]))()<.1;
+ pendingSpy={target:t.id,focus,sent:turn};
+ remember(a,'Sent a spy to '+t.name+' · '+focus+' · Report due turn '+(turn+1)+'.');
+ refresh();
+}
+function resolveSpy(){
+ const {target,focus,sent}=pendingSpy;
+ pendingSpy=null;
+ const a=me(),t=nations[target];
+ const caught=randomSource(JSON.stringify([seed,'spy',sent,a.id,t.id]))()<.1;
  const previous=a.intel[t.id];
  let lines=previous?.lines||[],date=previous?.date||0,findings=previous?.findings||[];
  if(caught){
@@ -720,7 +733,7 @@ function spy(t,focus='General'){
  }
  a.intel[t.id]={attempt:turn,caught,date,lines,findings,focus,legacyDate:previous?.legacyDate??(lines.length?previous.date:0)};
  const msg=caught?'Spy caught in '+t.name+'. No new intelligence. Reputation −5, their trust −15.':focus+' intelligence gathered in '+t.name+'. Select the nation to read the report.';
- remember(a,msg);log(msg);refresh();
+ remember(a,msg);log(msg);selected=target;
 }
 function missionPicker(){
  return '<label>Mission focus<select id="missionFocus">'+focuses.map(f=>'<option>'+f+'</option>').join('')+'</select></label><p>Expect 2–4 clues. Your focus improves the odds but specific discoveries vary.</p>';
@@ -728,16 +741,18 @@ function missionPicker(){
 function foreign(t){
  if(!me())return '<button id="lead">Lead '+t.name+'</button>';
  const report=me().intel[t.id];
- const controls=spent?'<p>Action used. Finish the turn to act again.</p>':
+ const waiting=pendingSpy?.target===t.id;
+ const controls=waiting?'<p class="tip">Mission underway · '+pendingSpy.focus+'<br>Report due on turn '+(pendingSpy.sent+1)+'.</p>':spent?'<p>Action used. Finish the turn to act again.</p>':
  '<h3>Diplomacy</h3><button id="send">Establish embassy · 1 action</button><p>Live economic information and trade access.</p>'+
- '<h3>Espionage</h3>'+missionPicker()+'<button id="spy">Spy · 1 action</button><p>No live updates or trade access. 10% chance of capture. If caught, no new report, −5 reputation and −15 trust from '+t.name+'.</p>';
+ '<h3>Espionage</h3>'+missionPicker()+'<button id="spy">Spy · 1 action</button><p>Report arrives next turn. No live updates or trade access. 10% chance of capture. If caught, no new report, −5 reputation and −15 trust from '+t.name+'.</p>';
  if(!report)return controls;
  const failed=report.caught?'<p class="risk">Turn '+report.attempt+' · Spy caught. No new report. Reputation −5 · Their trust −15.</p>':'';
  const rows=(report.findings||[]).map(([when,category,key,value])=>'<div class="tip"><small>Turn '+when+' · '+escapeText(category)+'</small><br><b>'+escapeText(key)+'</b> · '+escapeText(value)+'</div>').join('');
  const legacy=report.lines.length?'<details><summary>Earlier report · Turn '+(report.legacyDate||report.date)+'</summary>'+report.lines.map(escapeText).join('<br>')+'</details>':'';
  const heading=report.focus&&!report.caught?'<h3>'+escapeText(report.focus)+' mission · Turn '+report.date+'</h3>':'';
  const latest=report.caught?0:(report.findings||[]).filter(row=>row[0]===report.date).length;
- return failed+(spent?'':controls)+heading+(latest?'<small>'+latest+' findings from this mission. Older observations retain their dates.</small>':'')+rows+legacy;
+ const justReturned=report.attempt===turn&&!spent;
+ return (justReturned?'':controls)+failed+heading+(latest?'<small>'+latest+' findings from this mission. Older observations retain their dates.</small>':'')+rows+legacy+(justReturned?controls:'');
 }
 function detail(t){
  if(!known(t))return '<button id="close">×</button><h2>'+t.name+'</h2>'+
