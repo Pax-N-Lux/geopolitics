@@ -47,3 +47,7 @@ Choose Spy on a foreign nation without your embassy. Dispatch uses the current a
 An embassy gives only its sender live intelligence. If you host an embassy without sending one back, you can request trade by category without viewing the partner's inventory. Trade offers never open embassies automatically.
 
 The sender spends one action and loses 1% of its population (rounded, minimum 100 people). Double this if the host has more than twice the sender's population. Diplomacy halves the final cost, rounded to the nearest person. The price and remaining population appear before opening. Computer nations follow the same price rule and skip missions costing more than 5%. Existing missions are grandfathered. Newly generated worlds include Diplomacy in the native talent pool.
+
+## Embassy requests
+
+An AI host starts with an 85% acceptance chance, adjusted for sociability, caution, its trust in the sender, the sender's reputation and an existing embassy in the opposite direction. Odds are capped at 98% and floored at 10%. A request uses one action. Only accepted requests cost population. Incoming requests wait in Reports until you accept or decline them, without using your action.

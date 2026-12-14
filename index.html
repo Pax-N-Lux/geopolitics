@@ -249,7 +249,7 @@ function shade(dist,rand){
 let turn=1;
 const fmt=n=>n.toLocaleString('en-US');
 function populate(){
- turn=1;pendingSpy=null;player=-1;observer=false;spent=false;events=[];offers=[];routes=[];$('paths').value="Mine";
+ turn=1;requests=[];pendingSpy=null;player=-1;observer=false;spent=false;events=[];offers=[];routes=[];$('paths').value="Mine";
  const random=randomSource(seed+'-economy'),choice=a=>a[Math.floor(random()*a.length)];
  const ranked=nations.map(t=>[t.id,random()]).sort((a,b)=>a[1]-b[1]);
  const vulnerable=new Set(ranked.slice(0,Math.round(nations.length/4)).map(x=>x[0]));
@@ -287,7 +287,7 @@ function forecast(t){
  return {need,output,net,material,lux,remaining:net<0?Math.floor(t.food/-net):Infinity};
 }
 // A mission grants information only to its sender.
-let pendingSpy=null,player=-1,observer=false,spent=false,routes=[],offers=[],events=[];
+let requests=[],pendingSpy=null,player=-1,observer=false,spent=false,routes=[],offers=[],events=[];
 const me=()=>nations[player];
 const known=t=>observer||t.id===player||!!me()?.missions.has(t.id);
 
@@ -354,6 +354,29 @@ function embassyCost(builder,host){
  return cost;
 }
 const connected=(a,b)=>a.missions.has(b.id)||b.missions.has(a.id);
+function embassyChance(a,b){
+ const temperament=.18*(b.traits.Sociability-50)-.12*(b.traits.Caution-50);
+ const standing=.45*(a.rep-50)+.65*(trust(b,a.id)-50);
+ const history=b.missions.has(a.id)?7:0;
+ return Math.min(98,Math.max(10,Math.round(85+temperament+standing+history)));
+}
+function refused(a,b){
+ remember(a,b.name+' declined our embassy request.');
+ remember(b,'Declined an embassy from '+a.name+'.');
+ if(a.id===player||b.id===player||observer)log(b.name+' declined an embassy from '+a.name+'. No population cost.');
+}
+function requestMission(a,b){
+ if(!a||!b||a===b||a.missions.has(b.id)||embassyCost(a,b)>=a.pop)return false;
+ if(b.id===player){
+  if(!requests.includes(a.id))requests.push(a.id);
+  return true;
+ }
+ const roll=randomSource(JSON.stringify([seed,'diplomacy',turn,a.id,b.id]))()*100;
+ if(roll>=embassyChance(a,b)){refused(a,b);return true}
+ if(!mission(a,b))return false;
+ if(a.id===player)log(b.name+' accepted your embassy request.');
+ return true;
+}
 function mission(a,b){
  if(!a||!b||a===b||a.missions.has(b.id))return false;
  const cost=embassyCost(a,b);
@@ -369,10 +392,10 @@ function embassyButton(t){
  const a=me(),cost=embassyCost(a,t);
  const explanation='1% of your population, minimum 100. Doubled for a host with more than twice your population.'+
  (a.skills.includes('Diplomacy')?' Your Diplomacy talent halves the final cost.':'');
- return '<h3>Diplomacy</h3><button id="send" '+(cost>=a.pop?'disabled':'')+'>Establish embassy · 1 action</button>'+
- '<p class="risk">One-time cost · '+fmt(cost)+' people</p>'+
+ return '<h3>Diplomacy</h3><button id="send" '+(cost>=a.pop?'disabled':'')+'>Request embassy · 1 action</button>'+
+ '<p class="risk">Cost only if accepted · '+fmt(cost)+' people</p>'+
  (cost>=a.pop?'Insufficient population.':'Your population after opening · '+fmt(a.pop-cost))+
- '<details><summary>How cost is calculated</summary>'+explanation+'</details><p>Only you gain live intelligence. Either side can trade.</p>';
+ '<details><summary>How cost is calculated</summary>'+explanation+'</details><p>Most hosts agree. Refusal uses your action but costs no people. Only you gain intelligence. Either side can trade.</p>';
 }
 function chart(list){
  const min=Math.min(...list),span=Math.max(1,Math.max(...list)-min);
@@ -400,7 +423,7 @@ let slot,config,restoring=false;
 const escapeText=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const fields=['intel','pop','food','material','lux','imports','change','focus','trust','rep','memory','series'];
 function snapshot(){
- return {version:4,diplomacyTalent,pendingSpy,leader:me()?.name||'Observer',config,turn,player,observer,spent,routes,offers,events,states:nations.map(t=>({
+ return {version:4,requests,diplomacyTalent,pendingSpy,leader:me()?.name||'Observer',config,turn,player,observer,spent,routes,offers,events,states:nations.map(t=>({
   ...Object.fromEntries(fields.map(k=>[k,t[k]])),missions:[...t.missions]}))};
 }
 function persist(){
@@ -420,6 +443,7 @@ function validate(d){
  const n=Number(d.config[1]),id=v=>nat(v)&&v<n;
  ok(nat(d.turn)&&d.turn>0&&typeof d.spent==='boolean'&&typeof d.observer==='boolean'&&(d.observer?d.player===-1:id(d.player)));
  ok(Array.isArray(d.states)&&d.states.length===n&&Array.isArray(d.events)&&d.events.every(m=>typeof m==='string'));
+ if(d.requests!==undefined)ok(Array.isArray(d.requests)&&d.requests.every(i=>id(i)&&i!==d.player&&!d.observer)&&new Set(d.requests).size===d.requests.length);
  if(d.pendingSpy!=null){
   const m=d.pendingSpy;
   ok(!d.observer&&d.spent&&id(m.target)&&m.target!==d.player&&m.sent===d.turn&&focuses.includes(m.focus));
@@ -443,7 +467,7 @@ function restore(d,key){
  validate(d);restoring=true;
  try{
   settings.forEach((k,i)=>$(k).value=d.config[i]);generate(d.diplomacyTalent===true);
-  pendingSpy=d.pendingSpy??null;slot=key;({turn,player,observer,spent,routes,offers,events}=d);
+  requests=d.requests??[];pendingSpy=d.pendingSpy??null;slot=key;({turn,player,observer,spent,routes,offers,events}=d);
   nations.forEach((t,i)=>{for(const k of fields)t[k]=d.states[i][k];t.missions=new Set(d.states[i].missions)});
   $('paths').value=observer?'Known':'Mine';repaint();update();fit();
  }finally{restoring=false}
@@ -515,8 +539,10 @@ function computers(){
    if(deal){openDeal(deal);continue}
   }
   if(t.missions.size<1+Math.floor((t.traits.Sociability+t.traits.Curiosity/2)/16)){
-   const choices=nations.filter(b=>b!==t&&!t.missions.has(b.id)&&embassyCost(t,b)<=.05*t.pop);
-   if(choices.length)mission(t,choices[(t.id*7+turn)%choices.length]);
+   const choices=nations.filter(b=>b!==t&&!t.missions.has(b.id)&&
+    !(b.id===player&&requests.includes(t.id))&&
+    !t.memory.some(([when,msg])=>turn-when<4&&msg===b.name+' declined our embassy request.')&&embassyCost(t,b)<=.05*t.pop);
+   if(choices.length)requestMission(t,choices[(t.id*7+turn)%choices.length]);
   }
  }
 }
@@ -567,15 +593,26 @@ function update(){
  $('warning').disabled=!me();
  $('warning').textContent=observer?'Observer':me()?'★ '+me().name+' · '+fmt(me().pop)+' · '+me().missions.size+(me().missions.size===1?' embassy':' embassies')+(forecast(me()).net<0?' · Food cover '+forecast(me()).remaining+' turns':''):'Choose a nation on the map';
  $('warning').onclick=()=>{select(player);draw()};
- $('news').hidden=!events.length&&!offers.length;
- $('news').textContent=offers.length?'Trade offer':'Reports';
+ $('news').hidden=!events.length&&!offers.length&&!requests.length;
+ $('news').textContent=requests.length?'Embassy requests ('+requests.length+')':offers.length?'Trade offer':'Reports';
 }
 $('observe').onclick=()=>{observer=true;$('paths').value='Known';refresh()};
 $('news').onclick=()=>{
- $('reports').innerHTML=offers.map((r,i)=>'<p>'+terms(r)+'</p><button data-accept="'+i+'">Accept</button> <button data-reject="'+i+'">Decline</button>').join('')+events.map(m=>'<p>'+escapeText(m)+'</p>').join('');
+ $('reports').innerHTML=(requests.length?'<h3>Embassy requests</h3><p>Accepting gives the sender live intelligence about you and enables trade. They pay the cost. Your action stays available.</p>':'')+requests.map(i=>'<p><b>'+nations[i].name+'</b> requests an embassy in '+me().name+'.</p><button data-allow="'+i+'">Accept</button> <button data-deny="'+i+'">Decline</button>').join('')+(offers.length?'<h3>Trade offers</h3>':'')+offers.map((r,i)=>'<p>'+terms(r)+'</p><button data-accept="'+i+'">Accept</button> <button data-reject="'+i+'">Decline</button>').join('')+events.map(m=>'<p>'+escapeText(m)+'</p>').join('');
  $('journal').showModal();
 };
 $('reports').onclick=e=>{
+ const {allow,deny}=e.target.dataset;
+ if(allow!==undefined||deny!==undefined){
+  const id=Number(allow??deny);
+  if(!requests.includes(id))return;
+  requests=requests.filter(i=>i!==id);
+  if(allow===undefined)refused(nations[id],me());
+  else if(!mission(nations[id],me()))log(nations[id].name+' could no longer open an embassy.');
+  $('journal').close();refresh();
+  if(requests.length||offers.length)$('news').click();
+  return;
+ }
  const d=e.target.dataset,i=d.accept??d.reject;
  if(i===undefined)return;
  const [r]=offers.splice(+i,1);
@@ -779,7 +816,8 @@ function foreign(t){
  const active=routes.find(r=>involves(r,player)&&involves(r,t.id));
  const inbound=hosted?'<p class="tip">'+t.name+' has an embassy in '+me().name+'. They can see your economy. You need your own embassy to see theirs.</p>'+
  (active?'<h3>Active route</h3>'+terms(active):spent?'':'<details><summary>Trade by category</summary>'+tradePanel(t)+'</details>'):'';
- const controls=inbound+(waiting?'<p class="tip">Mission underway · '+pendingSpy.focus+'<br>Report due on turn '+(pendingSpy.sent+1)+'.</p>':spent?'<p>Action used. Finish the turn to act again.</p>':
+ const declined=me().memory.some(([when,msg])=>when===turn&&msg===t.name+' declined our embassy request.');
+ const controls=(declined?'<p class="risk">'+t.name+' declined. No people were deducted.</p>':'')+inbound+(waiting?'<p class="tip">Mission underway · '+pendingSpy.focus+'<br>Report due on turn '+(pendingSpy.sent+1)+'.</p>':spent?'<p>Action used. Finish the turn to act again.</p>':
  embassyButton(t)+
  '<h3>Espionage</h3>'+missionPicker()+'<button id="spy">Spy · 1 action</button><p>Report arrives next turn. No live updates or trade access. 10% chance of capture. If caught, no new report, −5 reputation and −15 trust from '+t.name+'.</p>');
  if(!report)return controls;
@@ -815,7 +853,7 @@ $('info').onclick=e=>{
  if(id==='profile')dashboard(nations[selected]);
  if(id==='lead'&&!observer&&!me()){player=selected;repaint();refresh();fit()}
  if(id==='spy')spy(nations[selected],$('missionFocus').value);
- if(id==='send'&&me()&&!spent&&mission(me(),nations[selected])){spent=true;refresh()}
+ if(id==='send'&&me()&&!spent&&requestMission(me(),nations[selected])){spent=true;refresh()}
  if(id==='suggest')select(selected);
  if(id==='propose'&&!spent){propose(nations[selected]);if($('reply'))$('reply').scrollIntoView({block:'nearest'})}
  if(id==='focus'&&selected===player){const t=nations[selected];t.focus=!t.focus;remember(t,t.focus?'Prioritized food production.':'Restored normal production.');update();select(selected)}
