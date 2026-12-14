@@ -310,7 +310,7 @@ function identity(t){
  const rand=randomSource(seed+'-identity-'+t.id);
  t.traits=Object.fromEntries(traits.map(k=>[k,Math.floor(rand()*101)]));
  t.expertise=t.skills.map(()=>30+Math.floor(rand()*51));
- t.rep=50;t.trust={};t.memory=[];t.series=[];
+ t.rep=50;t.intel={};t.trust={};t.memory=[];t.series=[];
  remember(t,'Founded with '+fmt(t.pop)+' people and '+t.skills.join(' and ')+'.');
 }
 function trust(t,i){return t.trust[i]??50}
@@ -372,7 +372,7 @@ $('nation').onclick=()=>dashboard(me()||nations[selected]||nations[0]);
 const prefix='geo4.world.',lastKey='geo4.last',settings=['key','count','geo','cover','spread'];
 let slot,config,restoring=false;
 const escapeText=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const fields=['pop','food','material','lux','imports','change','focus','trust','rep','memory','series'];
+const fields=['intel','pop','food','material','lux','imports','change','focus','trust','rep','memory','series'];
 function snapshot(){
  return {version:4,leader:me()?.name||'Observer',config,turn,player,observer,spent,routes,offers,events,states:nations.map(t=>({
   ...Object.fromEntries(fields.map(k=>[k,t[k]])),missions:[...t.missions]}))};
@@ -400,6 +400,8 @@ function validate(d){
   ok(t.imports&&typeof t.imports==='object'&&Object.entries(t.imports).every(([k,v])=>['Iron','Copper','Timber','Salt','Honey','Wine'].includes(k)&&nat(v)));
   ok(t.trust&&typeof t.trust==='object'&&Object.entries(t.trust).every(([k,v])=>id(Number(k))&&nat(v)&&v<=100));
   ok(Array.isArray(t.series)&&t.series.length&&t.series.length<=100&&t.series.every(r=>Array.isArray(r)&&r.length===8&&r.every(nat)));
+  t.intel??={};
+  ok(typeof t.intel==='object'&&Object.entries(t.intel).every(([k,r])=>id(Number(k))&&nat(r.attempt)&&r.attempt<=d.turn&&nat(r.date)&&r.date<=r.attempt&&typeof r.caught==='boolean'&&Array.isArray(r.lines)&&r.lines.every(l=>typeof l==='string')));
   ok(Array.isArray(t.memory)&&t.memory.every(r=>Array.isArray(r)&&nat(r[0])&&typeof r[1]==='string'));
  }
  for(const list of [d.routes,d.offers]){
@@ -667,9 +669,45 @@ function propose(t){
  }
  openDeal(r);offers=offers.filter(o=>!involves(o,t.id));spent=true;refresh();
 }
+function spy(t){
+ const a=me();
+ if(!a||!t||known(t)||spent)return;
+ spent=true;
+ const caught=randomSource(JSON.stringify([seed,'spy',turn,a.id,t.id]))()<.1;
+ const previous=a.intel[t.id]?.lines;
+ let lines=previous||[],date=a.intel[t.id]?.date||0;
+ if(caught){
+  a.rep=percent(a.rep-5);
+  t.trust[a.id]=percent(trust(t,a.id)-15);
+  remember(t,'Caught a spy from '+a.name+'. Trust fell.');
+ }else{
+  date=turn;
+  const f=forecast(t);
+  lines=measures.map((label,i)=>label+' · '+fmt(values(t)[i])+(i>=2&&i<=5?'%':''));
+  lines.push(t.staple+' · '+t.food+' stored · '+f.output+' produced / '+f.need+' needed',need(t),
+   t.good+' · '+t.material+' stored · +'+f.material+'/turn',
+   t.luxury+' · '+t.lux+' stored · +'+f.lux+'/turn',
+   ...Object.entries(t.imports).map(([name,q])=>name+' imported · '+q),
+   'Talents · '+t.skills.join(', '));
+ }
+ a.intel[t.id]={attempt:turn,caught,date,lines};
+ const msg=caught?'Spy caught in '+t.name+'. No new intelligence. Reputation −5, their trust −15.':'Intelligence gathered in '+t.name+'. Select the nation to read the report.';
+ remember(a,msg);log(msg);refresh();
+}
+function foreign(t){
+ if(!me())return '<button id="lead">Lead '+t.name+'</button>';
+ const report=me().intel[t.id];
+ const controls=spent?'<p>Action used. Finish the turn to act again.</p>':
+ '<h3>Diplomacy</h3><button id="send">Establish embassy · 1 action</button><p>Live economic information and trade access.</p>'+
+ '<h3>Espionage</h3><button id="spy">Spy · 1 action</button><p>One dated report. No trade access. 10% chance of capture. If caught, no new report, −5 reputation and −15 trust from '+t.name+'.</p>';
+ if(!report)return controls;
+ const failed=report.caught?'<p class="risk">Turn '+report.attempt+' · Spy caught. No new report. Reputation −5 · Their trust −15.</p>':'';
+ const age=turn-report.date;
+ return failed+(report.date?'<h3>Intelligence · Turn '+report.date+'</h3><b>'+(age?age+' turn'+(age===1?'':'s')+' old':'Taken this turn')+' · Snapshot only</b><p>'+report.lines.map(escapeText).join('<br>')+'</p>':'')+controls;
+}
 function detail(t){
  if(!known(t))return '<button id="close">×</button><h2>'+t.name+'</h2>'+
- (!me()?'<button id="lead">Lead '+t.name+'</button>':spent?'Finish this turn before sending an embassy.':'<button id="send">Establish embassy · 1 action</button>');
+ foreign(t);
  const f=forecast(t);
  const status=f.net<0?(f.remaining?f.remaining+' full turns of cover':'Food shortage next turn'):f.net?'Surplus':'Balanced';
  const row=(name,value)=>'<div class="pair"><span>'+name+'</span><strong>'+value+'</strong></div>';
@@ -690,6 +728,7 @@ $('info').onclick=e=>{
  const id=e.target.id;
  if(id==='profile')dashboard(nations[selected]);
  if(id==='lead'&&!observer&&!me()){player=selected;repaint();refresh();fit()}
+ if(id==='spy')spy(nations[selected]);
  if(id==='send'&&me()&&!spent){mission(me(),nations[selected]);spent=true;refresh()}
  if(id==='suggest')select(selected);
  if(id==='propose'&&!spent){propose(nations[selected]);if($('reply'))$('reply').scrollIntoView({block:'nearest'})}
@@ -743,7 +782,7 @@ function labels(c,s,x,y){
   const px=t.x*s+x,py=t.y*s+y;
   const size=Math.max(12,Math.min(38,(11+Math.sqrt(t.area)*.053)*Math.sqrt(s)));
   c.font='bold '+size+'px Georgia';
-  const title=(t.id===player?'★ ':me()?.missions.has(t.id)?'🏛 ':'')+t.name;
+  const title=(t.id===player?'★ ':me()?.missions.has(t.id)?'🏛 ':me()?.intel[t.id]?.date?'◷ ':'')+t.name;
   const extra=caption(t),titleFont=c.font;
   let w=c.measureText(title).width/2+5;
   if(extra){c.font='bold 12px system-ui';w=Math.max(w,c.measureText(extra).width/2+6);c.font=titleFont}

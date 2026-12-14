@@ -37,3 +37,7 @@ End turn adds production, consumes food and adjusts population. A short harvest 
 ## Trade needs
 
 Open Trade needs to review known partners by food balance, or select Needs on the map. Suggested trades prioritize covering food deficits, then diversifying stores. Review the named senders and adjust quantities before submitting. Imported materials and luxuries can be traded again. Imported staples join the common food reserve. Shipment limits assume current production and demand throughout the agreement. Changing conditions can still cause supply failures.
+
+## Espionage
+
+Choose Spy on a foreign nation without your embassy. This costs the turn's action. A successful report records public metrics, production, stores, food needs and talents as of that turn. Revisit the nation to read it. A failed mission (10% risk) preserves any previous report, reduces reputation by 5 and reduces the host's trust in you by 15, floored at zero. The outcome is fixed for that world, turn and pair of nations. Only an embassy unlocks live figures and trade.
