@@ -2,7 +2,15 @@
 
 [Design philosophy — the four elements of a nation](DESIGN.md)
 
-## Embassies and trade · Phase 3
+## National identity and memory · Phase 4
+
+Choose a nation, then open **Dashboard** for separate measures of population, wealth, happiness, health, security, reputation and knowledge. Each chart uses its own scale and shows up to 100 turns. National memory retains 60 recent events. Trust varies by partner. Embassies reveal economic indicators, while personality and private memories remain restricted to the nation's player and observers.
+
+Seeded personality differences influence food precautions, establishing contacts, partner preference and trade terms. Aggression, ambition and honesty are recorded for future mechanics. Knowledge reflects initial proficiency until learning is added. No composite score or win condition.
+
+**Worlds** lists local saves and supports JSON export and import. Choosing a nation or observing starts an autosave. Reloading resumes the last active world. Generating another map leaves previous saves available. Use export for backups and transfers. Files contain the entire world including private information. Time advances only with End turn.
+
+## Getting started
 
 Download [the project ZIP](https://github.com/dpharris-llu/geopolitics/archive/refs/heads/main.zip), extract it and open index.html in a modern browser. No server, installation or internet connection required.
 
@@ -24,4 +32,4 @@ Select a nation and choose Lead. Foreign statistics stay hidden until you send a
 
 [Open Geopolitics](https://dpharris-llu.github.io/geopolitics/). Each nation starts with one staple, one strategic good, one delicacy and two talents. Around a quarter produce too little food and have 6–10 turns of cover. Choose Food in the map menu or click the deficit warning. One unit feeds 1,000 people per turn, rounded up. Prioritize food increases staple production by 25% at half the other output until switched off. Food priority is adjustable only in your own nation.
 
-End turn adds production, consumes food and adjusts population. A short harvest draws on reserves before population declines. Surplus production supports growth. Agriculture, Medicine and Engineering affect yields, growth and material output respectively. Other talents and nonfood stockpiles are groundwork for later gameplay. Reloading or regenerating resets the simulation. PNG export saves only the map.
+End turn adds production, consumes food and adjusts population. A short harvest draws on reserves before population declines. Surplus production supports growth. Agriculture, Medicine and Engineering affect yields, growth and material output respectively. Other talents and nonfood stockpiles are groundwork for later gameplay. Generating a world starts a new simulation. PNG export saves only the map.
