@@ -106,7 +106,11 @@ World → Away play enables one simulated turn per elapsed hour since enabling o
 
 ## Regions
 
-New maps start with three unoccupied regions, labeled with a diamond and their resource. They have no residents, output or government. Select one on the map or in the nation selector. Settlement moves 1,000 residents and consumes 10 food. Computers may settle neighboring regions after turn 14. Older worlds retain their existing land and population when first divided. Legacy pending arbitration is cleared.
+New worlds default to **One homeland**. Each nation starts in one region with enough staple production for its initial population. The rest of the regions have resources but no residents or government. The number varies with the seed and map settings. Choose **Established nations** in World settings for the previous layout with three unoccupied regions. Loading a saved world preserves its ownership.
+
+Open your nation’s **Settlement options** or select unoccupied land. Zoom in to see resources. A land border allows overland settlement. A coast allows expeditions to other coastal regions. The first nation to start a project reserves its destination. One action commits 10% of the current population (rounded to whole people) and supplies equal to ten turns of their food consumption, in addition to normal upkeep. These residents remain part of the population but stop producing during the five-turn project. One project may run at a time per nation.
+
+On arrival settlers relocate from home regions without increasing the national population. The new region starts at 90% cohesion and 25% productivity, gaining 15 percentage points per turn to reach full production after five more turns. Computer nations use ambition, available food, resource variety, and access to the sea to decide whether and where to expand. Isolation remains possible. Growth, disasters, projects and trade can change food security after the start.
 
 Zoom in for boundaries, then select land and expand Regions. Regions have population, terrain, local traditions, deposits and cohesion. Regional deposits add goods to national stores. National population changes are allocated proportionally among regions. A region carries its residents and their proportional share of the nation's inventory when it changes hands. Cohesion affects production, migration, and independence. Community support costs 20 food. A region can secede or be released independently.
 
