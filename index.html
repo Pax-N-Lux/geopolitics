@@ -20,8 +20,12 @@ article{padding:14px;background:#11334a;border:1px solid #32546a;border-radius:8
 .minister small{font-size:10px;letter-spacing:1px}
 #dossier{width:min(500px,94vw)}.brief .portrait{width:32%;max-width:135px}.brief div{flex:1}.brief .pair{gap:8px;flex-wrap:wrap}.brief h2{margin-bottom:9px}
 @media(max-width:440px){.brief{flex-direction:column}.brief>div{width:100%}}
+#worldMenu{margin:0;inset:55px 2vw auto auto;padding:10px;background:#092437;border:1px solid #927845;border-radius:8px;color:inherit}#worldMenu button{display:block;width:100%;margin:4px 0}
+#reach{width:440px;border-radius:12px;padding:20px}#reach label{max-width:100%}#reach h2{font-size:23px}#reach h3{clear:both}#reach .tip{margin-bottom:14px}
+.outreach{display:flex;gap:6px;flex-wrap:wrap}.outreach button{flex:1;color:#ffdb8f;padding:7px 4px}
+@media(max-width:660px){header{gap:4px;padding:6px}header h1{font-size:19px}header button{font-size:12px;padding:6px}#warning{order:2;width:100%;padding:3px}#turn{font-size:16px}}
 </style>
-<header><h1>✧ Geopolitics</h1><b id="turn"></b><button id="warning"></button><button id="observe">Observe</button><button id="market" hidden>Trade needs</button><button id="news" hidden>Reports</button><button id="end">End turn ›</button><button hidden id="nation">Dashboard</button><button hidden id="learn">Learn</button><button hidden id="culture">Culture</button><button id="worlds">Worlds</button><button id="settings">World settings ▾</button><button id="generate">Generate new world</button></header>
+<header><h1>✧ Geopolitics</h1><b id="turn"></b><button id="warning"></button><button id="observe">Observe</button><button id="market" hidden>Trade needs</button><button id="news" hidden>Reports</button><button id="end">End turn ›</button><button hidden id="nation">Dashboard</button><button hidden id="learn">Learn</button><button hidden id="culture">Culture</button><button popovertarget="worldMenu">World ▾</button><div id="worldMenu" popover onclick="if(event.target.tagName==='BUTTON')this.hidePopover()"><button id="worlds">Saved worlds</button><button id="settings">World settings ▾</button><button id="generate">Generate new world</button></div></header>
 <form hidden id="options">
 <label>Seed<input id="key" maxlength="48" value="Meridian"></label>
 <label>Nations<select id="count"><option>10<option selected>20<option>30<option>40</select></label>
@@ -30,7 +34,7 @@ article{padding:14px;background:#11334a;border:1px solid #32546a;border-radius:8
 <label>Size variation<select id="spread"><option>Moderate<option selected>High<option>Extreme</select></label>
 <button>Apply settings</button></form>
 <dialog id="dashboard"><button class="exit" onclick="this.parentElement.close()">Close</button><div id="content"></div></dialog>
-<dialog id="dossier"><button class="exit" onclick="this.parentElement.close()">Close</button><div id="bio"></div></dialog><dialog id="library"><button class="exit" onclick="this.parentElement.close()">Close</button><h2>Saved worlds</h2><p>Play or observe to autosave in this browser. Export a backup before clearing site data.</p><div id="saved"></div><button id="export">Export current world</button><p>World files contain all nations’ private information.</p><label>Import a copy<input type="file" id="import" accept=".json"></label></dialog>
+<dialog id="dossier"><button class="exit" onclick="this.parentElement.close()">Close</button><div id="bio"></div></dialog><dialog id="reach"><button class="exit" onclick="this.parentElement.close()">Close</button><div id="reachBody"></div></dialog><dialog id="library"><button class="exit" onclick="this.parentElement.close()">Close</button><h2>Saved worlds</h2><p>Play or observe to autosave in this browser. Export a backup before clearing site data.</p><div id="saved"></div><button id="export">Export current world</button><p>World files contain all nations’ private information.</p><label>Import a copy<input type="file" id="import" accept=".json"></label></dialog>
 <dialog id="trades"><button class="exit" onclick="this.parentElement.close()">Close</button><h2>Trade needs</h2><p>Food balance per turn · Suggested agreements last 10 turns. Select a nation to review terms.</p><div id="partners"></div></dialog><dialog id="artsPanel"><button class="exit" onclick="this.parentElement.close()">Close</button><div id="artsBody"></div></dialog><dialog id="academy"><button class="exit" onclick="this.parentElement.close()">Close</button><div id="lessonBody"></div></dialog><main><canvas id="atlas" aria-label="World map. Drag to pan, scroll to zoom or select a nation below."></canvas>
 <aside id="info" hidden></aside><nav><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></nav></main>
 <dialog id="journal"><button onclick="this.parentElement.close()">Close</button><div id="reports"></div></dialog><footer><select aria-label="Trade routes" id="paths"><option value="Mine">My routes<option value="Known">Known routes<option value="Off">Hide routes</select><span id="summary"></span><select id="view" aria-label="Map layer"><option>Political<option>Needs<option>Food<option>Population<option>Resources<option>Talents</select><select id="pick" aria-label="Inspect nation"></select><button id="layer">Hide borders</button><a id="download" download="Geopolitics.png">Save PNG ↓</a></footer>
@@ -820,7 +824,7 @@ function persist(){
  try{
   if(!slot)slot=prefix+crypto.getRandomValues(new Uint32Array(2)).join('-');
   localStorage.setItem(slot,JSON.stringify(snapshot()));localStorage.setItem(lastKey,slot);
-  $('worlds').textContent='Worlds';
+  $('worlds').textContent='Saved worlds';
  }catch{$('worlds').textContent='Unsaved · Export'}
 }
 function validate(d){
@@ -923,10 +927,58 @@ function spare(t,k){
  }
  return available;
 }
-function aidOffer(a,b){
+function barterOffer(a,b){
  const p=Math.min(12,-forecast(a).net,spare(b,'food'),3*spare(a,'material'));
  if(p<=0)return;
  return {a:a.id,b:b.id,g:'material',q:Math.ceil(p/3),h:'food',p,left:10};
+}
+function outreach(t){
+ if(!me()||t===me())return '';
+ return '<div class="outreach"><button id="aid">Foreign aid</button></div>';
+}
+function solidarity(a,b,msg,points){
+ for(const [t,o] of [[a,b],[b,a]]){
+  t.trust[o.id]=percent(trust(t,o.id)+points);
+  remember(t,msg);
+ }
+ exchange(a,b,msg,points);
+ if(observer||a===me()||b===me())log(msg);
+}
+function giveAid(a,b,k,q){
+ if(!a||!b||a===b||!Object.hasOwn(goods(a),k)||!Number.isSafeInteger(q)||q<1||q>stored(a,k))return false;
+ const kind=item(a,k),boost=q>=Math.ceil(forecast(a).need/2)?2:1;
+ withdraw(a,k,q);deliver(b,k,q,kind);
+ a.rep=percent(a.rep+boost);
+ solidarity(a,b,a.name+' gave '+b.name+' '+fmt(q)+' '+kind+' in aid.',boost);
+ return true;
+}
+function relief(t){
+ const f=forecast(t);
+ if(f.net<=0||t.food<3*f.need||randomSource(seed+'-aid-'+turn+'-'+t.id)()>=t.traits.Generosity/400)return false;
+ const b=nations.find(o=>t.missions.has(o.id)&&forecast(o).remaining<2);
+ return !!b&&giveAid(t,b,'food',Math.min(Math.floor(t.food/5),Math.max(1,-forecast(b).net*3)));
+}
+function showAid(b){
+ const a=me(),f=forecast(a);
+ const options=Object.entries(goods(a)).filter(([k])=>stored(a,k)>0);
+ const knownNeed=known(b)&&forecast(b).net<0?'<p class="risk">'+b.name+' needs '+(-forecast(b).net)+' extra food per turn. Reserves cover '+forecast(b).remaining+' turns.</p>':'';
+ $('reachBody').innerHTML='<h2>Foreign aid</h2><h3>'+a.name+' → '+b.name+'</h3><p>One shipment, given freely. No repayment, conditions or favors.</p>'+knownNeed+
+ (options.length?'<div class="controls"><label>Send from your reserves<select id="giftKind">'+options.map(([k,v])=>'<option value="'+k+'">'+v+' · '+fmt(stored(a,k))+' available</option>').join('')+'</select></label><label>Quantity<input id="giftQty" type="number" min="1" value="1"></label></div><p id="giftPreview" class="tip"></p><button id="giveAid">Send aid · 1 action</button>':'<p>No reserves available.</p>')+
+ (spent?'<p>Action already used this turn.</p>':'');
+ $('reach').showModal();
+ if(!options.length)return;
+ const preview=()=>{
+  const k=$('giftKind').value,q=$('giftQty').valueAsNumber,stock=stored(a,k),left=stock-q;
+  $('giftQty').max=stock;
+  const valid=Number.isSafeInteger(q)&&q>0&&left>=0;
+  $('giveAid').disabled=spent||!valid;
+  $('giftPreview').textContent=valid?fmt(left)+' '+item(a,k)+' left in '+a.name+'. Improves world reputation, mutual trust and rapport.'+(k==='food'&&left+f.net<0?' Warning — your people may go hungry next turn.':''):'Choose a whole quantity from 1 to '+fmt(stock)+'.';
+ };
+ $('giftKind').onchange=$('giftQty').oninput=preview;preview();
+ $('giveAid').onclick=()=>{
+  if(spent||!giveAid(a,b,$('giftKind').value,$('giftQty').valueAsNumber))return;
+  spent=true;refresh();$('reachBody').innerHTML='<h2>Aid delivered</h2><p>'+escapeText(a.memory[0][1])+'</p><p>World reputation '+a.rep+' · Trust in '+b.name+' '+trust(a,b.id)+'</p>';
+ };
 }
 function computers(){
  for(const t of nations){
@@ -940,10 +992,10 @@ function computers(){
   };
   const contacts=nations.filter(b=>b!==t&&connected(t,b)).sort((a,b)=>preference(b)-preference(a));
   if(needy){
-   const deal=contacts.filter(b=>b.id!==player&&!paired(t.id,b.id)).map(b=>aidOffer(t,b)).find(Boolean);
+   const deal=contacts.filter(b=>b.id!==player&&!paired(t.id,b.id)).map(b=>barterOffer(t,b)).find(Boolean);
    if(deal){openDeal(deal);continue}
   }
-  if(autoStudy(t))continue;
+  if(relief(t)||autoStudy(t))continue;
   if(t.missions.size<1+Math.floor((t.traits.Sociability+t.traits.Curiosity/2)/16)){
    const choices=nations.filter(b=>b!==t&&!t.missions.has(b.id)&&
     !(b.id===player&&requests.includes(t.id))&&
@@ -985,7 +1037,7 @@ function advance(){
  if(pendingSpy)resolveSpy();
  if(me())for(const b of nations){
   if(b===me()||!connected(me(),b)||paired(player,b.id))continue;
-  const r=aidOffer(me(),b)||aidOffer(b,me());
+  const r=barterOffer(me(),b)||barterOffer(b,me());
   if(r){offers.push(r);break}
  }
  refresh();
@@ -1242,12 +1294,12 @@ function foreign(t){
 }
 function detail(t){
  if(!known(t))return '<button id="close">×</button><h2>'+t.name+'</h2>'+
- minister(t)+foreign(t);
+ minister(t)+outreach(t)+foreign(t);
  const f=forecast(t);
  const status=f.net<0?(f.remaining?f.remaining+' full turns of cover':'Food shortage next turn'):f.net?'Surplus':'Balanced';
  const row=(name,value)=>'<div class="pair"><span>'+name+'</span><strong>'+value+'</strong></div>';
  return '<button id="close" aria-label="Close">×</button><h2>'+t.name+'</h2>'+
- minister(t)+'<button id="profile">National dashboard</button> '+
+ minister(t)+outreach(t)+'<button id="profile">National dashboard</button> '+
  (me()&&player!==t.id?'<b class="mission">'+me().name+' → '+t.name+' · Your embassy</b>'+(t.missions.has(player)?'<small>They also have an embassy in your nation.</small>':'<small>They have no embassy in your nation.</small>')+'<div class="pair"><span>'+fmt(staffPerMission(me()))+' staff</span><button id="withdraw">Close embassy</button></div>'+tradePanel(t)+'<hr>':'')+
  [t.coast?'Coastal':'Landlocked',t.river&&'River',t.lake&&'Lake',t.delta&&'Delta',(100*t.area/land.length).toFixed(1)+'% of land'].filter(Boolean).join(' · ')+
  row('Population',fmt(t.pop)+' ('+(t.change>0?'+':'')+fmt(t.change)+')')+
@@ -1261,6 +1313,7 @@ function detail(t){
 $('info').onclick=e=>{
  if(e.target.id==='close')select(-1);
  const id=e.target.id;
+ if(id==='aid')showAid(nations[selected]);
  if(id==='profile')dashboard(nations[selected]);
  if(id==='lead'&&!observer&&!me()){player=selected;repaint();refresh();fit()}
  if(id==='spy')spy(nations[selected],$('missionFocus').value);

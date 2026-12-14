@@ -77,3 +77,7 @@ Independent study earns one knowledge point per turn. A more advanced embassy pa
 Select any nation and open its foreign minister's profile. Heads of state stay offscreen. Forty portraits are shuffled independently of cities and policy. Ministers receive gender-matched first names and independent surnames from international pools. The world seed preserves these assignments. Separate draws determine negotiating style, temperament, patience and candor. Appearance and names never enter decisions.
 
 Direct exchanges reveal traits and create a shared record. The profile keeps up to twelve recent entries. Rapport affects embassy and trade terms separately from national trust. Earlier saves start with empty diplomatic records. Ministers remain in office indefinitely in this release.
+
+## 7 · Foreign aid
+
+Choose another nation and open Foreign aid. One action delivers a one-time unconditional gift from current stock, including imports. No embassy is required. Food joins the recipient's food reserves. Other goods keep their resource names. The donor earns world reputation and both nations build trust and rapport. Computer nations with surplus food can help struggling embassy partners. Conditional offers remain under trade. Saved worlds, settings and generation are under World.
