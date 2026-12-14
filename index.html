@@ -42,7 +42,7 @@ function randomSource(str){
 let repaint;
 let diplomacyTalent=true;
 let edition;
-function generate(withDiplomacy=true,version=1){
+function generate(withDiplomacy=true,version=2){
  edition=version;
  diplomacyTalent=withDiplomacy;
  seed=$('key').value.trim()||'Meridian';$('key').value=seed;slot=null;config=settings.map(k=>$(k).value);
@@ -289,6 +289,47 @@ function validWork(w,id,n,i,round){
  Number.isSafeInteger(w.born)&&w.born>=1&&w.born<=round&&Number.isSafeInteger(w.until)&&
  (w.host===i?w.until===0:w.until>round&&w.until<=round+100);
 }
+// Visitors return home within the turn. Tourism never withdraws inventory.
+function beauty(t){
+ return percent(16+Math.min(30,90*t.high/t.area)+18*Number(t.coast)+14*Number(!!t.river)+12*Number(!!t.lake)+8*Number(!!t.delta)+12*Number(t.coast&&!t.neighbors.size));
+}
+function hospitality(t){return t.skills.includes('Hospitality')?1:0}
+function appeal(t){
+ const quality=values(t);
+ return Math.round((beauty(t)+8*disciplines(t).length+Math.min(18,4*onView(t)))*(quality[3]+quality[4])/200*(1+hospitality(t)));
+}
+function tourism(){
+ const scores=nations.map(appeal);
+ for(const n of nations)n.visits={guests:0,away:0,host:null};
+ for(const a of nations){
+  const rng=randomSource(JSON.stringify([seed,'travel',turn,a.id]));
+  const weights=nations.map(b=>a===b||!hospitality(b)||scores[b.id]<20?0:scores[b.id]*(a.neighbors.has(b.id)?2:1));
+  const total=weights.reduce((sum,v)=>sum+v,0);
+  if(!total||rng()>.65)continue;
+  let ticket=rng()*total;
+  const b=nations[weights.findIndex(w=>(ticket-=w)<0)];
+  if(!b)continue;
+  const count=Math.min(Math.floor(a.pop*.003),Math.floor(b.pop*.02)-b.visits.guests,Math.floor(scores[b.id]*(1+rng()*3)));
+  if(count<1)continue;
+  a.visits.host=b.id;a.visits.away=count;b.visits.guests+=count;
+  for(const [home,dest] of [[a,b],[b,a]]){
+   if(trust(home,dest.id)<65&&rng()<.12)home.trust[dest.id]=trust(home,dest.id)+1;
+   const unfamiliar=dest.skills.filter(k=>!home.skills.includes(k)&&!home.exposure.includes(k));
+   if(unfamiliar.length&&rng()<.12){
+    const k=unfamiliar[Math.floor(rng()*unfamiliar.length)];
+    home.exposure.push(k);remember(home,'Travelers introduced '+k+' through contact with '+dest.name+'.');
+   }
+  }
+ }
+ for(const t of nations)if(t.visits.guests&&t.rep<80&&randomSource(seed+'-prestige-'+turn+'-'+t.id)()<.08)t.rep++;
+}
+function visitorBonus(t){return (t.visits?.guests?2:0)+(t.visits?.away?2:0)}
+function travelPanel(t){
+ const v=t.visits;
+ return '<h3>Tourism · last turn</h3><div class="cards"><article><small>Natural beauty</small><p><b>'+beauty(t)+' / 100</b></p>Terrain and waterways</article><article><small>Hospitality</small><p><b>'+(hospitality(t)?'Level '+hospitality(t):'Untrained')+'</b></p>'+fmt(v.guests)+' guests hosted</article><article><small>Residents traveling</small><p><b>'+fmt(v.away)+'</b></p>'+(v.host===null?'No trips':nations[v.host].name)+'</article></div>'+
+ '<p>Travel adds '+visitorBonus(t)+' happiness points before the arts ceiling. Visitors return home each turn. No embassy or goods required.</p><p><b>Exposure</b> · '+(t.exposure.join(', ')||'No new disciplines yet')+'</p>';
+}
+
 function culturalView(){return me()||nations[selected]||nations[0]}
 function gallery(t){
  const rows=[];
@@ -337,7 +378,7 @@ function showCulture(){
  const t=culturalView();
  $('artsBody').innerHTML='<h2>'+t.name+' · Culture</h2><p>Happiness '+values(t)[2]+'% · Ceiling '+ceiling(t)+'% · '+(disciplines(t).join(', ')||'No mastered arts')+'</p>'+
  '<small>Master one, two or three arts to raise the ceiling from 70% to 85%, 95% or 100%. Foreign works add happiness without granting mastery.</small>'+
- gallery(t)+lending(t);
+ travelPanel(t)+gallery(t)+lending(t);
  if($('artPartner')){
   $('direction').onchange=$('artPartner').onchange=loanOptions;
   $('loan').onclick=lend;loanOptions();
@@ -367,6 +408,8 @@ function populate(){
    const cultureRand=randomSource(seed+'-culture-'+t.id);
    if(cultureRand()<.5)t.skills.push(arts[1+Math.floor(cultureRand()*5)]);
   }
+  if(edition>=2&&(t.id===Math.floor(randomSource(seed+'-firstHost')()*nations.length)||randomSource(seed+'-hospitality-'+t.id)()<.25))t.skills.push('Hospitality');
+  t.visits={guests:0,away:0,host:null};t.exposure=[];
   const short=vulnerable.has(t.id);
   t.yieldRate=(short? .69+random()*.12:1.02+random()*.21)+(wet? .025:0)+(t.delta? .035:0)+(t.skills.includes('Agriculture')? .055:0);
   t.material=0;t.lux=0;
@@ -442,7 +485,7 @@ const measures=['Population','Wealth','Happiness','Health','Security','Reputatio
 const reasons=[
  'Residents. Food shortages cause losses. Surplus and medicine support growth.',
  'Stock value. Food counts once, materials three times and luxuries four times, including imports.',
- 'Food, luxuries, arts, exhibitions and population losses. Artistic mastery sets the ceiling.',
+ 'Food, luxuries, arts, exhibitions, tourism and population losses. Artistic mastery sets the ceiling.',
  'Nutrition, fresh water, medical skill and recent shortages.',
  'Reserves, self-sufficiency, engineering, terrain and dependence on imports.',
  'Starts at 50. Completed agreements build standing. Failing to supply a partner reduces it.',
@@ -476,7 +519,7 @@ function values(t){
  }
  const has=k=>t.skills.includes(k);
  return [t.pop,wealth,
-  Math.min(ceiling(t),percent(25+38*supply+Math.min(24,120*lux/f.need)+artBonus(t)-15*loss)),
+  Math.min(ceiling(t),percent(25+38*supply+Math.min(24,120*lux/f.need)+artBonus(t)+visitorBonus(t)-15*loss)),
   percent(28+42*supply+12*!!(t.river||t.lake)+14*has('Medicine')-15*loss),
   percent(17+Math.min(32,32*f.output/f.need)+Math.min(25,5*t.food/f.need)+10*has('Engineering')+8*(t.high>t.area*.17)+5*(!t.neighbors.size)-Math.max(0,f.need-f.output)*30/f.need),
   t.rep,t.expertise.reduce((a,b)=>a+b,0)];
@@ -566,7 +609,7 @@ $('nation').onclick=()=>dashboard(me()||nations[selected]||nations[0]);
 const prefix='geo4.world.',lastKey='geo4.last',settings=['key','count','geo','cover','spread'];
 let slot,config,restoring=false;
 const escapeText=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const fields=['works','staffCarry','intel','pop','food','material','lux','imports','change','focus','trust','rep','memory','series'];
+const fields=['visits','exposure','works','staffCarry','intel','pop','food','material','lux','imports','change','focus','trust','rep','memory','series'];
 function snapshot(){
  return {version:4,edition,requests,diplomacyTalent,pendingSpy,leader:me()?.name||'Observer',config,turn,player,observer,spent,routes,offers,events,states:nations.map(t=>({
   ...Object.fromEntries(fields.map(k=>[k,t[k]])),missions:[...t.missions]}))};
@@ -593,8 +636,11 @@ function validate(d){
   const m=d.pendingSpy;
   ok(!d.observer&&d.spent&&id(m.target)&&m.target!==d.player&&m.sent===d.turn&&focuses.includes(m.focus));
  }
- ok(d.edition===undefined||nat(d.edition)&&d.edition<=1);
+ ok(d.edition===undefined||nat(d.edition)&&d.edition<=2);
  for(const [i,t] of d.states.entries()){
+  t.visits??={guests:0,away:0,host:null};t.exposure??=[];
+  ok(nat(t.visits.guests)&&nat(t.visits.away)&&(t.visits.host===null||id(t.visits.host)));
+  ok(Array.isArray(t.exposure)&&t.exposure.every(k=>typeof k==='string'&&/^[A-Za-z]{1,30}$/.test(k)));
   t.works??=[];
   ok(Array.isArray(t.works)&&t.works.length<=24&&t.works.every(w=>validWork(w,id,n,i,d.turn)));
   ok(['pop','food','material','lux','rep'].every(k=>nat(t[k]))&&t.pop&&Number.isSafeInteger(t.change)&&typeof t.focus==='boolean');
@@ -725,7 +771,7 @@ function advance(){
   if(!missing&&t.change<0)remember(t,'Food supply restored.');
   t.change=Math.max(1-t.pop,Math.round(t.pop*growth));t.pop+=t.change;
  }
- turn++;spent=false;artTurn();
+ turn++;spent=false;artTurn();tourism();
  if(pendingSpy)resolveSpy();
  if(me())for(const b of nations){
   if(b===me()||!connected(me(),b)||paired(player,b.id))continue;
@@ -1020,7 +1066,7 @@ function caption(t){
  switch($('view').value){
  case 'Population':return fmt(t.pop);
  case 'Resources':return [t.staple,t.good,t.luxury].join(' · ');
- case 'Talents':return t.skills.join(' · ');
+ case 'Talents':return t.skills.slice(0,2).join(' · ')+(t.skills.length>2?' +'+(t.skills.length-2):'');
  case 'Needs':{const f=forecast(t);return f.net<0?'Needs '+(-f.net)+' food/turn':f.net?'Surplus '+f.net+' food':'Balanced'}
  case 'Food':{const f=forecast(t);return f.net<0?f.remaining+' turns left':'+'+f.net+' / turn'}
  default:return '';

@@ -61,3 +61,7 @@ Select a host and choose Close embassy at any time without spending an action. T
 ## 5A · Arts and heritage
 
 Open Culture after choosing a nation. Music, Painting, Sculpture, Dance, Literature and Architecture raise the happiness ceiling from 70% to 85%, 95% and 100% at one, two and three disciplines. Original works stay with their creator forever. A gallery holds up to 24 original works. Nations occasionally create new works. A loan uses one action and lasts 1–100 turns. The host can offer goodwill or a one-time barter payment. Closing the final embassy returns all works between those nations. Existing worlds retain their original talent assignments.
+
+## 5B · Tourism
+
+Natural beauty comes from relief, coasts, rivers, lakes, deltas and islands. Hospitality enables hosting. Visitors favor nearby destinations with appealing scenery, culture, health and security. Each turn visitors return home without consuming resources, spending currency or requiring embassies. Travel can improve happiness, trust and reputation and expose people to new disciplines. Exposure never grants proficiency. See Culture for the last turn's visits.
