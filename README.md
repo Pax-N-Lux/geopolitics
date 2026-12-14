@@ -1,5 +1,7 @@
 # Geopolitics
 
+[Design philosophy — the four elements of a nation](DESIGN.md)
+
 ## Embassies and trade · Phase 3
 
 Download [the project ZIP](https://github.com/dpharris-llu/geopolitics/archive/refs/heads/main.zip), extract it and open index.html in a modern browser. No server, installation or internet connection required.
