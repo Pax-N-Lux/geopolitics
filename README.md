@@ -33,3 +33,7 @@ Select a nation and choose Lead. Foreign statistics stay hidden until you send a
 [Open Geopolitics](https://dpharris-llu.github.io/geopolitics/). Each nation starts with one staple, one strategic good, one delicacy and two talents. Around a quarter produce too little food and have 6–10 turns of cover. Choose Food in the map menu or click the deficit warning. One unit feeds 1,000 people per turn, rounded up. Prioritize food increases staple production by 25% at half the other output until switched off. Food priority is adjustable only in your own nation.
 
 End turn adds production, consumes food and adjusts population. A short harvest draws on reserves before population declines. Surplus production supports growth. Agriculture, Medicine and Engineering affect yields, growth and material output respectively. Other talents and nonfood stockpiles are groundwork for later gameplay. Generating a world starts a new simulation. PNG export saves only the map.
+
+## Trade needs
+
+Open Trade needs to review known partners by food balance, or select Needs on the map. Suggested trades prioritize covering food deficits, then diversifying stores. Review the named senders and adjust quantities before submitting. Imported materials and luxuries can be traded again. Imported staples join the common food reserve. Shipment limits assume current production and demand throughout the agreement. Changing conditions can still cause supply failures.

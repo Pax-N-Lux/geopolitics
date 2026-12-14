@@ -10,8 +10,9 @@ dialog{background:#092437;color:#fff4df;border:1px solid #ffc974;max-width:min(9
 #dashboard{width:960px;max-width:95vw;border-radius:12px;padding:22px}dialog::backdrop{backdrop-filter:blur(3px)}dialog .exit{float:right;position:sticky;top:0;z-index:2}
 .cards,.columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
 article{padding:14px;background:#11334a;border:1px solid #32546a;border-radius:8px}article b{font:26px Georgia}article div{margin-top:6px}.columns{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:30px}.columns .pair{line-height:1.8;align-items:center;display:grid;grid-template-columns:1fr 40% 32px}.columns meter{width:95%}#saved{display:grid;gap:8px;margin:15px 0;max-height:42vh;overflow:auto}#library input{width:100%}#library{border-radius:10px}header{gap:6px}header button{padding:8px 7px}#nation{color:#ffda82}
+#info{width:362px}#info .tip button{padding:3px;margin:0}#info .tip{font-size:13px}#info h3{margin-top:6px;padding-top:5px}#info p{margin:6px 0}#info .mission{font-size:12px}#info:has(#give){line-height:1.4}#info select{width:70%}#info input{width:26%}.tip,#preview{padding:8px;background:#12394c;border-radius:6px;margin-top:7px}#info .tip button{font-size:12px;padding:5px}#partners button{display:block;text-align:left;line-height:1.6;margin:8px 0;width:100%}#reply{color:#ffce8f}#info .mission{display:block;color:#ffdc92;margin:8px 0}#info h3{letter-spacing:1px}#market{color:#ffdb8f}
 </style>
-<header><h1>✧ Geopolitics</h1><b id="turn"></b><button id="warning"></button><button id="observe">Observe</button><button id="news" hidden>Reports</button><button id="end">End turn ›</button><button hidden id="nation">Dashboard</button><button id="worlds">Worlds</button><button id="settings">World settings ▾</button><button id="generate">Generate new world</button></header>
+<header><h1>✧ Geopolitics</h1><b id="turn"></b><button id="warning"></button><button id="observe">Observe</button><button id="market" hidden>Trade needs</button><button id="news" hidden>Reports</button><button id="end">End turn ›</button><button hidden id="nation">Dashboard</button><button id="worlds">Worlds</button><button id="settings">World settings ▾</button><button id="generate">Generate new world</button></header>
 <form hidden id="options">
 <label>Seed<input id="key" maxlength="48" value="Meridian"></label>
 <label>Nations<select id="count"><option>10<option selected>20<option>30<option>40</select></label>
@@ -21,9 +22,9 @@ article{padding:14px;background:#11334a;border:1px solid #32546a;border-radius:8
 <button>Apply settings</button></form>
 <dialog id="dashboard"><button class="exit" onclick="this.parentElement.close()">Close</button><div id="content"></div></dialog>
 <dialog id="library"><button class="exit" onclick="this.parentElement.close()">Close</button><h2>Saved worlds</h2><p>Play or observe to autosave in this browser. Export a backup before clearing site data.</p><div id="saved"></div><button id="export">Export current world</button><p>World files contain all nations’ private information.</p><label>Import a copy<input type="file" id="import" accept=".json"></label></dialog>
-<main><canvas id="atlas" aria-label="World map. Drag to pan, scroll to zoom or select a nation below."></canvas>
+<dialog id="trades"><button class="exit" onclick="this.parentElement.close()">Close</button><h2>Trade needs</h2><p>Food balance per turn · Suggested agreements last 10 turns. Select a nation to review terms.</p><div id="partners"></div></dialog><main><canvas id="atlas" aria-label="World map. Drag to pan, scroll to zoom or select a nation below."></canvas>
 <aside id="info" hidden></aside><nav><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></nav></main>
-<dialog id="journal"><button onclick="this.parentElement.close()">Close</button><div id="reports"></div></dialog><footer><select aria-label="Trade routes" id="paths"><option value="Mine">My routes<option value="Known">Known routes<option value="Off">Hide routes</select><span id="summary"></span><select id="view" aria-label="Map layer"><option>Political<option>Food<option>Population<option>Resources<option>Talents</select><select id="pick" aria-label="Inspect nation"></select><button id="layer">Hide borders</button><a id="download" download="Geopolitics.png">Save PNG ↓</a></footer>
+<dialog id="journal"><button onclick="this.parentElement.close()">Close</button><div id="reports"></div></dialog><footer><select aria-label="Trade routes" id="paths"><option value="Mine">My routes<option value="Known">Known routes<option value="Off">Hide routes</select><span id="summary"></span><select id="view" aria-label="Map layer"><option>Political<option>Needs<option>Food<option>Population<option>Resources<option>Talents</select><select id="pick" aria-label="Inspect nation"></select><button id="layer">Hide borders</button><a id="download" download="Geopolitics.png">Save PNG ↓</a></footer>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('atlas'),ctx=canvas.getContext('2d');
@@ -286,11 +287,11 @@ function forecast(t){
 let player=-1,observer=false,spent=false,routes=[],offers=[],events=[];
 const me=()=>nations[player];
 const known=t=>observer||t.id===player||!!me()?.missions.has(t.id);
-const goods=t=>({food:t.staple,material:t.good,lux:t.luxury});
+
 const involves=(r,id)=>r.a===id||r.b===id;
 const partner=(r,id)=>r.a===id?r.b:r.a;
 const paired=(a,b)=>routes.some(r=>involves(r,a)&&involves(r,b));
-const terms=r=>nations[r.a].name+' sends '+r.q+' '+goods(nations[r.a])[r.g]+' for '+r.p+' '+goods(nations[r.b])[r.h]+' from '+nations[r.b].name+' each turn · '+r.left+' turns';
+const terms=r=>nations[r.a].name+' sends '+r.q+' '+item(nations[r.a],r.g)+' for '+r.p+' '+item(nations[r.b],r.h)+' from '+nations[r.b].name+' each turn · '+r.left+' turns';
 // National identity. Keep traits stable across reloads and separate from map randomness.
 const traits=['Sociability','Caution','Generosity','Loyalty','Curiosity','Ambition','Aggression','Honesty','Materialism','Forgiveness'];
 const measures=['Population','Wealth','Happiness','Health','Security','Reputation','Knowledge'];
@@ -403,7 +404,7 @@ function validate(d){
  }
  for(const list of [d.routes,d.offers]){
   ok(Array.isArray(list));
-  for(const r of list)ok(id(r.a)&&id(r.b)&&r.a!==r.b&&[r.g,r.h].every(k=>['food','material','lux'].includes(k))&&[r.q,r.p,r.left].every(v=>nat(v)&&v>0&&v<=999));
+  for(const r of list)ok(id(r.a)&&id(r.b)&&r.a!==r.b&&[r.g,r.h].every(k=>['food','material','lux',...importNames].includes(k))&&[r.q,r.p,r.left].every(v=>nat(v)&&v>0&&v<=999));
  }
 }
 function restore(d,key){
@@ -454,7 +455,7 @@ function openDeal(r){
 }
 function spare(t,k){
  const f=forecast(t);
- let available=k==='food'?f.net:f[k];
+ let available=k==='food'?f.output-f.need:f[k];
  for(const r of routes){
   if(r.a===t.id&&r.g===k)available-=r.q;
   if(r.b===t.id&&r.h===k)available-=r.p;
@@ -500,9 +501,9 @@ function advance(){
  }
  routes=routes.filter(r=>{
   const a=nations[r.a],b=nations[r.b],report=observer||involves(r,player);
-  if(a[r.g]<r.q||b[r.h]<r.p){settle(r,[...(a[r.g]<r.q?[a.id]:[]),...(b[r.h]<r.p?[b.id]:[])]);if(report)log('Supply failed · '+a.name+' / '+b.name);return false}
-  a[r.g]-=r.q;b[r.h]-=r.p;
-  deliver(b,r.g,r.q,goods(a)[r.g]);deliver(a,r.h,r.p,goods(b)[r.h]);
+  if(stored(a,r.g)<r.q||stored(b,r.h)<r.p){settle(r,[...(stored(a,r.g)<r.q?[a.id]:[]),...(stored(b,r.h)<r.p?[b.id]:[])]);if(report)log('Supply failed · '+a.name+' / '+b.name);return false}
+  withdraw(a,r.g,r.q);withdraw(b,r.h,r.p);
+  deliver(b,r.g,r.q,item(a,r.g));deliver(a,r.h,r.p,item(b,r.h));
   if(!--r.left){settle(r);if(report)log('Expired · '+a.name+' / '+b.name);return false}
   return true;
  });
@@ -524,6 +525,7 @@ function advance(){
 }
 function refresh(){update();select(selected);draw()}
 function update(){
+ $('market').hidden=!me()&&!observer;
  record();persist();$('nation').hidden=!me()&&!observer;
  $('turn').textContent='Turn '+turn;
  $('observe').hidden=!!me()||observer;
@@ -547,30 +549,121 @@ $('reports').onclick=e=>{
  if(d.accept!==undefined)openDeal(r);else if(me())remember(me(),'Declined trade with '+nations[partner(r,player)].name+'.');
  $('journal').close();refresh();
 };
+// Imports of non-food goods keep their names. Staples share the existing food pool.
+const importNames=['Iron','Copper','Timber','Honey','Salt','Wine'];
+const imported=k=>importNames.includes(k);
+const goods=t=>({food:t.staple,material:t.good,lux:t.luxury,...Object.fromEntries(importNames.filter(k=>t.imports[k]>0&&k!==t.good&&k!==t.luxury).map(k=>[k,k]))});
+const item=(t,k)=>imported(k)?k:goods(t)[k];
+const worth=k=>k==='food'?1:['lux','Honey','Salt','Wine'].includes(k)?4:3;
+function stored(t,k){
+ if(imported(k))return t.imports[k]||0;
+ return t[k]+(k==='food'?0:t.imports[item(t,k)]||0);
+}
+function withdraw(t,k,q){
+ if(imported(k)){t.imports[k]-=q;return}
+ const take=Math.min(q,t[k]);t[k]-=take;
+ if(q>take)t.imports[item(t,k)]-=q-take;
+}
+function capacity(t,k,turns){
+ // Reserve stock for every existing commitment before offering another.
+ const f=forecast(t);
+ const production=k==='food'?f.output-f.need:imported(k)?0:f[k];
+ let stock=stored(t,k),limit=Infinity;
+ for(let i=1;i<=turns;i++){
+  stock+=production;
+  for(const r of routes)if(r.left>=i){
+   if(r.a===t.id&&r.g===k)stock-=r.q;
+   if(r.b===t.id&&r.h===k)stock-=r.p;
+  }
+  limit=Math.min(limit,Math.floor(stock/i));
+ }
+ return Math.max(0,limit);
+}
+function need(t){
+ const f=forecast(t);
+ return f.net<0?'Needs '+(-f.net)+' food/turn · '+f.remaining+' turns covered':f.net?'Food surplus +'+f.net+'/turn':'Food balanced';
+}
+function rate(t,g,h){
+ return worth(g)/worth(h)*(1+(t.traits.Generosity-t.traits.Materialism)/500+(trust(t,player)-50)/300);
+}
+function suggestion(t){
+ if(!me()||t===me()||!known(t)||paired(t.id,player))return;
+ const a=me(),ours=forecast(a).net,theirs=forecast(t).net;
+ let best;
+ for(const g of Object.keys(goods(a)))for(const h of Object.keys(goods(t))){
+  if(item(a,g)===item(t,h)||g==='food'&&h==='food')continue;
+  const sending=g==='food',receiving=h==='food';
+  if(sending&&(ours<=0||theirs>=0)||receiving&&(theirs<=0||ours>=0))continue;
+  const maxQ=Math.min(capacity(a,g,10),sending?Math.min(ours,-theirs):4);
+  const maxP=Math.min(capacity(t,h,10),receiving?Math.min(theirs,-ours):4);
+  const missing=!Object.values(goods(a)).includes(item(t,h));
+  const useful=!Object.values(goods(t)).includes(item(a,g));
+  if(!sending&&!receiving&&!missing)continue;
+  for(let q=1;q<=maxQ;q++){
+   const p=Math.min(maxP,Math.floor(q*rate(t,g,h)+.25),Math.ceil(q*worth(g)/worth(h)));
+   if(!p||p*worth(h)<q*worth(g)*.7)continue;
+   const rank=(sending||receiving?100+(sending?q:p)*3:0)+Number(missing)*3+Number(useful)*2-Math.abs(p*worth(h)-q*worth(g))-q*.01;
+   if(!best||rank>best.rank)best={g,h,q,p,rank,why:receiving?'Covers '+p+' of your '+(-ours)+' missing food units per turn.':sending?'Covers '+q+' of '+t.name+'’s '+(-theirs)+' missing food units per turn.':'Adds '+item(t,h)+' to your stores.'};
+  }
+ }
+ return best;
+}
 function tradePanel(t){
  const link=routes.find(r=>involves(r,t.id)&&involves(r,player));
- if(link)return '<h3>Active route</h3>'+terms(link);
- if(spent)return '<p>Action used. Finish the turn to negotiate.</p>';
- function field(side,n){
-  return '<div class="pair"><select aria-label="'+side+' resource" id="'+side+'">'+Object.entries(goods(n)).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select><input aria-label="'+side+' amount" id="'+side+'Qty" type="number" min="1" max="999" value="1"></div>';
+ const status=[me(),t].map(n=>'<div class="'+(forecast(n).net<0?'risk':'safe')+'">'+n.name+' · '+need(n)+'</div>').join('');
+ if(link)return status+'<h3>Active route</h3>'+terms(link);
+ if(spent)return status+'<p>Finish the turn to negotiate.</p>';
+ const deal=suggestion(t);
+ function field(side,n,k,amount){
+  const label=n.name+(n===me()?' (you)':'')+' sends per turn';
+  return '<h3>'+label+'</h3><div class="pair"><select aria-label="'+label+'" id="'+side+'">'+Object.entries(goods(n)).map(([key,v])=>'<option value="'+key+'" '+(k===key?'selected':'')+'>'+v+(imported(key)?' (imported)':'')+'</option>').join('')+'</select><input aria-label="'+n.name+' units per turn" id="'+side+'Qty" type="number" min="1" max="999" value="'+amount+'"></div><small id="'+side+'Supply"></small>';
  }
- return '<h3>Offer per turn</h3>'+field('give',me())+'<h3>Request per turn</h3>'+field('get',t)+'<p>Turns <input type="number" min="1" max="100" value="10" id="duration"></p><button id="propose">Propose trade</button><p id="reply"></p>';
+ return status+(deal?'<div class="tip"><b>Suggested trade</b> · '+deal.why+' <button id="suggest" title="Restore suggested trade">Reset</button></div>':'<small>No suitable 10-turn match. Set your own terms below.</small>')+
+ field('give',me(),deal?.g||'food',deal?.q||1)+field('get',t,deal?.h||'material',deal?.p||1)+
+ '<p>Duration <input type="number" min="1" max="100" value="10" id="duration" aria-label="Duration"> turns</p><div id="preview"></div><button id="propose">Propose trade</button><div id="reply" role="status"></div>';
 }
+function preview(){
+ if(!$('give'))return;
+ const t=nations[selected],d=+$('duration').value;
+ $('reply').textContent='';
+ if(!['giveQty','getQty','duration'].every(k=>$(k).value&&$(k).checkValidity())){$('preview').textContent='Check amounts and duration.';return}
+ const lines=[];
+ for(const [side,n,other] of [['give',me(),t],['get',t,me()]]){
+  const k=$(side).value,q=+$(side+'Qty').value,limit=capacity(n,k,d);
+  $(side+'Supply').textContent=fmt(stored(n,k))+' stored · '+limit+'/turn available at current rates';
+  $(side+'Supply').className=q>limit?'risk':'';
+  lines.push(n.name+' → '+other.name+' · '+q+' '+item(n,k));
+ }
+ $('preview').innerHTML=lines.join('<br>')+'<br><small>Each turn for '+d+' turns</small>';
+}
+$('info').oninput=preview;
+$('market').onclick=()=>{
+ const visible=nations.filter(t=>known(t)&&t!==me()).sort((a,b)=>forecast(a).net-forecast(b).net);
+ $('partners').innerHTML=(me()?'<p>'+me().name+' (you) · '+need(me())+'</p>':'')+(visible.map(t=>{
+  const r=suggestion(t);
+  return '<button data-country="'+t.id+'"><b>'+t.name+'</b> · <span class="'+(forecast(t).net<0?'risk':'safe')+'">'+need(t)+'</span><br>'+
+  (r?'You send '+r.q+' '+item(me(),r.g)+' and receive '+r.p+' '+item(t,r.h)+' per turn':paired(player,t.id)?'Active agreement':'View nation')+'</button>';
+ }).join('')||'Establish an embassy to see a partner’s needs.');
+ $('trades').showModal();
+};
+$('partners').onclick=e=>{
+ const button=e.target.closest('[data-country]');if(!button)return;
+ $('trades').close();select(+button.dataset.country);draw();
+};
 function propose(t){
  const r={a:player,b:t.id,g:$('give').value,h:$('get').value,q:+$('giveQty').value,p:+$('getQty').value,left:+$('duration').value};
  const reply=msg=>$('reply').textContent=msg;
  if(!['giveQty','getQty','duration'].every(k=>$(k).value&&$(k).checkValidity()))return reply('Use whole quantities 1–999 and durations 1–100.');
- if(r.g===r.h&&goods(t)[r.h]===goods(me())[r.g])return reply('Choose two different goods.');
- if(r.q>me()[r.g]+forecast(me())[r.g==='food'?'output':r.g])return reply('Your first shipment would exceed supply.');
- const capacity=spare(t,r.h);
- if(capacity<=0)return reply(t.name+' declined. No surplus available.');
- const worth={food:1,material:3,lux:4};
- const flexibility=(t.traits.Generosity-t.traits.Materialism)/500+(trust(t,player)-50)/300;
- const ask=Math.floor(r.q*worth[r.g]/worth[r.h]*(1+flexibility)+.25);
- if(r.p>Math.min(ask,capacity)){
-  $('getQty').value=Math.min(r.p,capacity);
-  $('giveQty').value=Math.ceil(+$('getQty').value*worth[r.h]/worth[r.g]);
-  return reply('Counteroffer shown above. Submit again to accept or revise.');
+ if(item(me(),r.g)===item(t,r.h))return reply('Choose two different goods.');
+ const available=capacity(me(),r.g,r.left),limit=capacity(t,r.h,r.left);
+ if(r.q>available)return reply('You can send up to '+available+' per turn at current rates. Reduce the amount or duration.');
+ if(!limit)return reply(t.name+' cannot supply that for '+r.left+' turns. Try a shorter agreement.');
+ const ratio=rate(t,r.g,r.h),ask=Math.floor(r.q*ratio+.25);
+ if(r.p>Math.min(ask,limit)){
+  const p=Math.min(r.p,limit,Math.floor(available*ratio+.25));
+  if(!p)return reply('No affordable exchange. Offer another resource.');
+  $('getQty').value=p;$('giveQty').value=Math.max(1,Math.ceil((p-.25)/ratio));
+  preview();return reply(t.name+' countered. Review both shipments and submit again to accept.');
  }
  openDeal(r);offers=offers.filter(o=>!involves(o,t.id));spent=true;refresh();
 }
@@ -582,7 +675,7 @@ function detail(t){
  const row=(name,value)=>'<div class="pair"><span>'+name+'</span><strong>'+value+'</strong></div>';
  return '<button id="close" aria-label="Close">×</button><h2>'+t.name+'</h2>'+
  '<button id="profile">National dashboard</button> '+
- (me()&&player!==t.id?'<b>Embassy established</b>'+tradePanel(t)+'<hr>':'')+
+ (me()&&player!==t.id?'<b class="mission">Embassy established</b>'+tradePanel(t)+'<hr>':'')+
  [t.coast?'Coastal':'Landlocked',t.river&&'River',t.lake&&'Lake',t.delta&&'Delta',(100*t.area/land.length).toFixed(1)+'% of land'].filter(Boolean).join(' · ')+
  row('Population',fmt(t.pop)+' ('+(t.change>0?'+':'')+fmt(t.change)+')')+
  '<h3>'+t.staple+' · staple</h3>'+row('Production / demand',f.output+' / '+f.need)+row('Balance per turn',(f.net>0?'+':'')+f.net)+row('Reserves',fmt(t.food))+
@@ -598,7 +691,8 @@ $('info').onclick=e=>{
  if(id==='profile')dashboard(nations[selected]);
  if(id==='lead'&&!observer&&!me()){player=selected;repaint();refresh();fit()}
  if(id==='send'&&me()&&!spent){mission(me(),nations[selected]);spent=true;refresh()}
- if(id==='propose'&&!spent)propose(nations[selected]);
+ if(id==='suggest')select(selected);
+ if(id==='propose'&&!spent){propose(nations[selected]);if($('reply'))$('reply').scrollIntoView({block:'nearest'})}
  if(id==='focus'&&selected===player){const t=nations[selected];t.focus=!t.focus;remember(t,t.focus?'Prioritized food production.':'Restored normal production.');update();select(selected)}
  draw();
 };
@@ -610,6 +704,7 @@ function caption(t){
  case 'Population':return fmt(t.pop);
  case 'Resources':return [t.staple,t.good,t.luxury].join(' · ');
  case 'Talents':return t.skills.join(' · ');
+ case 'Needs':{const f=forecast(t);return f.net<0?'Needs '+(-f.net)+' food/turn':f.net?'Surplus '+f.net+' food':'Balanced'}
  case 'Food':{const f=forecast(t);return f.net<0?f.remaining+' turns left':'+'+f.net+' / turn'}
  default:return '';
  }
@@ -668,7 +763,7 @@ function labels(c,s,x,y){
   if(extra){
    c.font='bold 12px system-ui';const cy=b+size*.6+10;
    c.fillStyle='#082238ed';c.fillRect(a-w,cy-9,2*w,18);
-   c.fillStyle=$('view').value==='Food'&&forecast(t).net<0?'#ffb58e':'#fff3cf';c.fillText(extra,a,cy);
+   c.fillStyle=['Food','Needs'].includes($('view').value)&&forecast(t).net<0?'#ffb58e':'#fff3cf';c.fillText(extra,a,cy);
   }
   t.hit={a,b,w,size};
  }
@@ -695,7 +790,7 @@ function select(id){
   const right=ox+t.x*scale<canvas.width/2;
   $('info').style.left=right?'auto':'2vw';
   $('info').style.right=right?'2vw':'auto';
-  $('info').innerHTML=detail(t);
+  $('info').innerHTML=detail(t);preview();$('info').scrollTop=0;
  }
 }
 let drag;
