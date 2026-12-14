@@ -6,7 +6,7 @@
 
 Choose a nation, then open **Dashboard** for separate measures of population, wealth, happiness, health, security, reputation and knowledge. Each chart uses its own scale and shows up to 100 turns. National memory retains 60 recent events. Trust varies by partner. Embassies reveal economic indicators, while personality and private memories remain restricted to the nation's player and observers.
 
-Seeded personality differences influence food precautions, establishing contacts, partner preference and trade terms. Aggression, ambition and honesty are recorded for future mechanics. Knowledge combines initial proficiency and all points earned through study. No composite score or win condition.
+Seeded personality differences influence food precautions, establishing contacts, partner preference and trade terms. Aggression influences border claims. Knowledge combines initial proficiency and all points earned through study. No composite score or win condition.
 
 **Worlds** lists local saves and supports JSON export and import. Choosing a nation or observing starts an autosave. Reloading resumes the last active world. Generating another map leaves previous saves available. Use export for backups and transfers. Files contain the entire world including private information. Time advances only with End turn.
 
@@ -85,3 +85,21 @@ Choose another nation and open Foreign aid. One action delivers a one-time uncon
 ## 8 · Cultural exchanges
 
 Select a foreign nation and choose Cultural exchange. A joint festival uses one action and lasts five turns. Each nation can join one festival at a time, including without an embassy. Each presents a mastered art or local traditions. A new art gives lasting exposure for future study, never automatic mastery. Festivals strengthen trust and personal rapport and add three happiness during the event, subject to the arts ceiling. No goods or works change hands. Computer nations can hold festivals with one another.
+
+## World events and migration
+
+One event begins every 5–10 turns and lasts 2–5 turns. Reports links affected nations to their map panels. Neighbors can share events. Drought affects food, floods damage reserves, earthquakes cost lives, and hurricanes pause shipments without penalizing either trading partner. Harvests and discoveries temporarily boost food or material output. Agriculture mitigates drought, Engineering reduces damage to output and flood reserves, and Medicine reduces earthquake mortality.
+
+Select your own nation and expand Migration to set Open, Refugees only or Closed. People facing shortages or disasters can move to neighbors and embassy partners with food to spare. The receiving population increases by exactly the number leaving. Admission policy controls arrivals.
+
+## Foreign relations
+
+Ministers rotate individually after the first 60–100 turns and in pairs when all 40 portraits are occupied. Personal rapport and trait familiarity reset. National history, agreements and trust persist.
+
+Choose a nation and open Relations. An embassy enables a proposal for 20 turns of mutual protection. The pact adds eight security points up to the ceiling, with no stacking, and protects the shared border. Incoming proposals appear in Reports.
+
+Neighbors can challenge a border at a cost of six reputation and reduced trust. During the three-turn dispute the claimant may withdraw and the respondent may request mediation. Arbitration weighs security and reputation. A successful claim can transfer up to 3% of the respondent's starting land. Each nation retains at least 60% of its starting area. Production scales with land. There is no elimination or victory condition.
+
+## Optional hourly play
+
+World → Away play enables one simulated turn per elapsed hour since enabling or the last manual turn. The browser catches up when the saved world reopens or a hidden tab becomes visible. Stay in a single tab. Settings and saves are local to this browser. Queue up to 20 independent studies. Free turns start the first eligible queued subject in order, with normal labor costs. Unused actions pass. Manual play is the default.
