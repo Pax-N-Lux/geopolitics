@@ -81,3 +81,7 @@ Direct exchanges reveal traits and create a shared record. The profile keeps up 
 ## 7 · Foreign aid
 
 Choose another nation and open Foreign aid. One action delivers a one-time unconditional gift from current stock, including imports. No embassy is required. Food joins the recipient's food reserves. Other goods keep their resource names. The donor earns world reputation and both nations build trust and rapport. Computer nations with surplus food can help struggling embassy partners. Conditional offers remain under trade. Saved worlds, settings and generation are under World.
+
+## 8 · Cultural exchanges
+
+Select a foreign nation and choose Cultural exchange. A joint festival uses one action and lasts five turns. Each nation can join one festival at a time, including without an embassy. Each presents a mastered art or local traditions. A new art gives lasting exposure for future study, never automatic mastery. Festivals strengthen trust and personal rapport and add three happiness during the event, subject to the arts ceiling. No goods or works change hands. Computer nations can hold festivals with one another.

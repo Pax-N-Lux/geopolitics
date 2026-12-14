@@ -23,7 +23,7 @@ article{padding:14px;background:#11334a;border:1px solid #32546a;border-radius:8
 #worldMenu{margin:0;inset:55px 2vw auto auto;padding:10px;background:#092437;border:1px solid #927845;border-radius:8px;color:inherit}#worldMenu button{display:block;width:100%;margin:4px 0}
 #reach{width:440px;border-radius:12px;padding:20px}#reach label{max-width:100%}#reach h2{font-size:23px}#reach h3{clear:both}#reach .tip{margin-bottom:14px}
 .outreach{display:flex;gap:6px;flex-wrap:wrap}.outreach button{flex:1;color:#ffdb8f;padding:7px 4px}
-@media(max-width:660px){header{gap:4px;padding:6px}header h1{font-size:19px}header button{font-size:12px;padding:6px}#warning{order:2;width:100%;padding:3px}#turn{font-size:16px}}
+@media(max-width:660px){header{gap:4px;padding:6px}header h1{font-size:19px}header:has(#observe[hidden]) h1{display:none}header{justify-content:center}header button{font-size:12px;padding:6px}#warning{order:2;width:100%;padding:3px}#turn{font-size:16px}}
 </style>
 <header><h1>✧ Geopolitics</h1><b id="turn"></b><button id="warning"></button><button id="observe">Observe</button><button id="market" hidden>Trade needs</button><button id="news" hidden>Reports</button><button id="end">End turn ›</button><button hidden id="nation">Dashboard</button><button hidden id="learn">Learn</button><button hidden id="culture">Culture</button><button popovertarget="worldMenu">World ▾</button><div id="worldMenu" popover onclick="if(event.target.tagName==='BUTTON')this.hidePopover()"><button id="worlds">Saved worlds</button><button id="settings">World settings ▾</button><button id="generate">Generate new world</button></div></header>
 <form hidden id="options">
@@ -339,7 +339,7 @@ function visitorBonus(t){return (t.visits?.guests?2:0)+(t.visits?.away?2:0)}
 function travelPanel(t){
  const v=t.visits;
  return '<h3>Tourism · last turn</h3><div class="cards"><article><small>Natural beauty</small><p><b>'+beauty(t)+' / 100</b></p>Terrain and waterways</article><article><small>Hospitality</small><p><b>'+(hospitality(t)?'Level '+hospitality(t):'Untrained')+'</b></p>'+fmt(v.guests)+' guests hosted</article><article><small>Residents traveling</small><p><b>'+fmt(v.away)+'</b></p>'+(v.host===null?'No trips':nations[v.host].name)+'</article></div>'+
- '<p>Travel adds '+visitorBonus(t)+' happiness points before the arts ceiling. Visitors return home each turn. No embassy or goods required.</p><p><b>Exposure</b> · '+(t.exposure.join(', ')||'No new disciplines yet')+'</p>';
+ festivalNote(t)+'<p>Travel adds '+visitorBonus(t)+' happiness points before the arts ceiling. Visitors return home each turn. No embassy or goods required.</p><p><b>Exposure</b> · '+(t.exposure.join(', ')||'No new disciplines yet')+'</p>';
 }
 
 function culturalView(){return me()||nations[selected]||nations[0]}
@@ -508,7 +508,7 @@ function studyTerms(){
  const terms=teacher?'<label>Agreement<select id="tuition"><option value="gift">Goodwill · no goods</option><option value="pay">'+pupil.name+' pays 3 '+pupil.good+' once</option>'+trades.map(x=>'<option value="'+x+'">Teach '+x+' in return</option>').join('')+'</select></label>':'';
  const after=students(pupil)+pupil.pop*.1;
  $('studyTerms').innerHTML='<p><b>'+k+' · Level '+(level(pupil,k)+1)+'</b> · '+subjects[k]+'</p>'+
- '<p>'+pupil.name+' assigns about '+fmt(Math.round(pupil.pop*.1))+' people. '+(teacher?'Instruction adds 1 knowledge point per turn. ':'')+(pupil.exposure.includes(k)?'Travel exposure adds 1 point per turn. ':'')+'</p>'+
+ '<p>'+pupil.name+' assigns about '+fmt(Math.round(pupil.pop*.1))+' people. '+(teacher?'Instruction adds 1 knowledge point per turn. ':'')+(pupil.exposure.includes(k)?'Cultural exposure adds 1 point per turn. ':'')+'</p>'+
  (reason?'<p class="risk">'+reason+'</p>':terms+'<p><button id="begin">'+(teach?'Teach '+b.name:'Start study')+' · 1 action</button> <span id="studyNotice" class="risk"></span></p>'+
  (after>pupil.pop*.3?'<small>Heavy study commitments can cause food shortages.</small>':''))+
  '<small>Embassy partners with different mastery levels appear under Instruction. Teaching preserves the teacher’s expertise.</small>';
@@ -547,7 +547,7 @@ function appoint(){
   t.ministerName=take(first[Number(women.has(t.face))])+' '+take(last);
   const draw=randomSource(JSON.stringify([seed,'negotiator',t.id]));
   t.envoy={style:Math.floor(draw()*3),tone:Math.floor(draw()*3),patience:Math.floor(draw()*3),candor:Math.floor(draw()*3)};
-  t.contacts={};
+  t.festival=null;t.contacts={};
  }
 }
 const nameOf=t=>t.ministerName;
@@ -723,7 +723,7 @@ function values(t){
  }
  const has=k=>t.skills.includes(k);
  return [t.pop,wealth,
-  Math.min(ceiling(t),percent(25+38*supply+Math.min(24,120*lux/f.need)+artBonus(t)+visitorBonus(t)+3*benefit(t,'Weaving')-15*loss)),
+  Math.min(ceiling(t),percent(25+38*supply+Math.min(24,120*lux/f.need)+artBonus(t)+visitorBonus(t)+(celebrating(t)?3:0)+3*benefit(t,'Weaving')-15*loss)),
   percent(28+42*supply+12*!!(t.river||t.lake)+14*benefit(t,'Medicine')-15*loss),
   percent(17+Math.min(32,32*f.output/f.need)+Math.min(25,5*t.food/f.need)+10*benefit(t,'Engineering')+8*(t.high>t.area*.17)+5*(!t.neighbors.size)-Math.max(0,f.need-f.output)*30/f.need),
   t.rep,t.expertise.reduce((a,b)=>a+b,0)+Object.values(t.training.points).reduce((a,b)=>a+b,0)];
@@ -814,7 +814,7 @@ $('nation').onclick=()=>dashboard(me()||nations[selected]||nations[0]);
 const prefix='geo4.world.',lastKey='geo4.last',settings=['key','count','geo','cover','spread'];
 let slot,config,restoring=false;
 const escapeText=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const fields=['contacts','training','visits','exposure','works','staffCarry','intel','pop','food','material','lux','imports','change','focus','trust','rep','memory','series'];
+const fields=['festival','contacts','training','visits','exposure','works','staffCarry','intel','pop','food','material','lux','imports','change','focus','trust','rep','memory','series'];
 function snapshot(){
  return {version:4,edition,requests,diplomacyTalent,pendingSpy,leader:me()?.name||'Observer',config,turn,player,observer,spent,routes,offers,events,states:nations.map(t=>({
   ...Object.fromEntries(fields.map(k=>[k,t[k]])),missions:[...t.missions]}))};
@@ -843,6 +843,7 @@ function validate(d){
  }
  ok(d.edition===undefined||nat(d.edition)&&d.edition<=2);
  for(const [i,t] of d.states.entries()){
+  if(t.festival!=null)ok(id(t.festival.partner)&&nat(t.festival.until)&&t.festival.until<=d.turn+5);
   t.contacts??={};
   ok(typeof t.contacts==='object'&&!Array.isArray(t.contacts)&&Object.entries(t.contacts).every(([k,c])=>id(+k)&&String(+k)===k&&nat(c.count)&&Number.isInteger(c.rapport)&&Math.abs(c.rapport)<=10&&Array.isArray(c.history)&&c.history.length<=12&&c.history.every(v=>Array.isArray(v)&&nat(v[0])&&v[0]<=d.turn&&typeof v[1]==='string')));
   t.training??=freshTraining();
@@ -932,9 +933,47 @@ function barterOffer(a,b){
  if(p<=0)return;
  return {a:a.id,b:b.id,g:'material',q:Math.ceil(p/3),h:'food',p,left:10};
 }
+function celebrating(t){return t.festival?.until>turn}
+function festivalNote(t){
+ return celebrating(t)?'<p class="tip">Festival with '+nations[t.festival.partner].name+' · '+(t.festival.until-turn)+' turns left · +3 happiness before the arts ceiling.</p>':'';
+}
+function program(t){return [...disciplines(t),'Local traditions']}
+function guestArt(t,host){
+ return disciplines(t).find(k=>!host.skills.includes(k)&&!host.exposure.includes(k))||program(t)[0];
+}
+function festival(a,b,art){
+ if(a===b||celebrating(a)||celebrating(b)||!program(a).includes(art))return false;
+ const other=guestArt(b,a);
+ for(const [t,o,k] of [[a,b,other],[b,a,art]]){
+  t.festival={partner:o.id,until:turn+5};
+  if(arts.includes(k)&&!t.skills.includes(k)&&!t.exposure.includes(k))t.exposure.push(k);
+ }
+ solidarity(a,b,'Cultural exchange · '+a.name+' presented '+art+' and '+b.name+' presented '+other+'.',2);
+ return true;
+}
+function arrangeFestival(b){
+ const a=me(),busy=celebrating(a)||celebrating(b);
+ $('reachBody').innerHTML='<h2>Cultural exchange</h2><h3>'+a.name+' &amp; '+b.name+'</h3>'+
+ '<p>Hold a joint festival for five turns. Both nations build trust and rapport. The festival adds 3 happiness for five turns, up to each nation’s arts ceiling.</p>'+
+ '<p>Each side presents an art or local traditions. Discovering a new art adds one knowledge point per turn to future study of it. No goods, artwork or population change hands.</p>'+
+ (busy?festivalNote(a)+(!celebrating(a)?'<p>'+b.name+' is already hosting a festival.</p>':''):
+ '<label>'+a.name+' presents<select id="program">'+program(a).map(k=>'<option>'+k+'</option>').join('')+'</select></label><p>'+b.name+' will choose its own program.</p>'+
+ (spent?'Action already used this turn.':'<button id="celebrate">Begin exchange · 1 action</button>'));
+ $('reach').showModal();
+ if($('celebrate'))$('celebrate').onclick=()=>{
+  if(spent||!festival(a,b,$('program').value))return;
+  spent=true;refresh();
+  $('reachBody').innerHTML='<h2>Festival opened</h2><p>'+escapeText(a.memory[0][1])+'</p>'+festivalNote(a);
+ };
+}
+function autoFestival(t,partners){
+ if(celebrating(t)||randomSource(seed+'-festival-'+turn+'-'+t.id)()>=t.traits.Sociability/1200)return false;
+ const b=partners.find(o=>o!==me()&&!celebrating(o));
+ return !!b&&festival(t,b,guestArt(t,b));
+}
 function outreach(t){
  if(!me()||t===me())return '';
- return '<div class="outreach"><button id="aid">Foreign aid</button></div>';
+ return '<div class="outreach"><button id="aid">Foreign aid</button><button id="festival">Cultural exchange</button></div>';
 }
 function solidarity(a,b,msg,points){
  for(const [t,o] of [[a,b],[b,a]]){
@@ -995,7 +1034,7 @@ function computers(){
    const deal=contacts.filter(b=>b.id!==player&&!paired(t.id,b.id)).map(b=>barterOffer(t,b)).find(Boolean);
    if(deal){openDeal(deal);continue}
   }
-  if(relief(t)||autoStudy(t))continue;
+  if(relief(t)||autoFestival(t,contacts)||autoStudy(t))continue;
   if(t.missions.size<1+Math.floor((t.traits.Sociability+t.traits.Curiosity/2)/16)){
    const choices=nations.filter(b=>b!==t&&!t.missions.has(b.id)&&
     !(b.id===player&&requests.includes(t.id))&&
@@ -1313,6 +1352,7 @@ function detail(t){
 $('info').onclick=e=>{
  if(e.target.id==='close')select(-1);
  const id=e.target.id;
+ if(id==='festival')arrangeFestival(nations[selected]);
  if(id==='aid')showAid(nations[selected]);
  if(id==='profile')dashboard(nations[selected]);
  if(id==='lead'&&!observer&&!me()){player=selected;repaint();refresh();fit()}
