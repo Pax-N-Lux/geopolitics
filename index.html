@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Geopolitics · World atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#061827;color:#f9edd3;font:14px system-ui}header,footer,form,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{padding:12px 2vw;background:#091e30;border-bottom:1px solid #96774a}h1{margin:0 auto 0 0;font:30px Georgia;color:#ffdc92}small,label{color:#bfcfd3;font:12px system-ui}button,input,select{background:#102e41;color:inherit;border:1px solid #466071;padding:9px 12px;border-radius:5px;font:14px system-ui;cursor:pointer}button:hover,select:hover{border-color:#efce84}input{width:110px;cursor:text}#generate{background:linear-gradient(#ffe3a0,#e4b45e);color:#112537;font-weight:bold}
+form{padding:14px 2vw;border-bottom:1px solid #486173}form[hidden]{display:none}label{display:grid;gap:4px}select{color:white}main{position:relative;overflow:hidden;background:#042534;height:calc(100dvh - 127px);min-height:340px}canvas{display:block;touch-action:none;cursor:grab}nav,aside{position:absolute;bottom:16px;background:#071e2eef;border:1px solid #927845;border-radius:6px;padding:8px;right:2vw;gap:5px}aside{left:2vw;right:auto;padding:12px 16px;max-width:55%;line-height:1.6}b{color:#ffda8b}footer{border-top:1px solid #927845;font-size:13px}#summary{margin-right:auto}a{color:#ffd689;text-decoration:none} @media(max-width:750px){main{height:63dvh}h1{width:100%}header{gap:7px}aside{font-size:12px;bottom:66px;max-width:95%}button{padding:8px}}
+</style>
+<header><h1>✧ Geopolitics</h1><button id="settings">World settings ▾</button><button id="generate">Generate new world</button></header>
+<form hidden id="options">
+<label>Seed<input id="key" maxlength="48" value="Meridian"></label>
+<label>Nations<select id="count"><option>10<option selected>20<option>30<option>40</select></label>
+<label>Geography<select id="geo"><option>Mixed<option>Continental<option>Archipelago<option>Random</select></label>
+<label>Land cover<select id="cover"><option>Low<option selected>Medium<option>High</select></label>
+<label>Size variation<select id="spread"><option>Moderate<option selected>High<option>Extreme</select></label>
+<button>Apply settings</button></form>
+<main><canvas id="atlas" aria-label="World map. Drag to pan, scroll to zoom or select a nation below."></canvas>
+<aside id="info" hidden></aside><nav><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></nav></main>
+<footer><span id="summary"></span><select id="pick" aria-label="Inspect nation"></select><button id="layer">Hide borders</button><a id="download" download="Geopolitics.png">Save PNG ↓</a></footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), canvas=$('atlas'),ctx=canvas.getContext('2d');
+const W=1500,H=850,N=W*H, base=document.createElement('canvas'),pen=base.getContext('2d');
+base.width=W;base.height=H;
+const names='London Paris Tokyo Cairo Berlin Lima Toronto Oslo Seoul Madrid Mumbai Manila Nairobi Havana Perth Venice Dublin Athens Boston Denver Prague Sydney Rome Kyoto Lagos Dubai Dakar Vienna Lisbon Riga Helsinki Istanbul Hanoi Quito Beijing Geneva Milan Warsaw Delhi Bangkok Miami Jakarta Shanghai Singapore Vancouver Auckland Stockholm Munich Karachi Zurich'.split(' ');
+const colors='d49c71 99ba78 c68072 a8a4c9 e0bf70 80b9ad d795ac 91aec9 bdc88b d6b18b'.split(' ').map(s=>s.match(/../g).map(x=>parseInt(x,16)));
+let nations,land,owner,height,selected=-1,political=true,scale,ox,oy,zoom=1,seed,mode;
+function randomSource(str){
+ let a=2166136261;
+ for(const c of str)a=Math.imul(a^c.charCodeAt(0),16777619);
+ return ()=>{a=(a+0x6d2b79f5)|0;let t=Math.imul(a^a>>>15,a|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296};
+}
+let repaint;
+function generate(){
+ seed=$('key').value.trim()||'Meridian';$('key').value=seed;
+ const rand=randomSource(seed),n=+$('count').value;
+ mode=$('geo').value==='Random'?['Continental','Mixed','Archipelago'][Math.floor(rand()*3)]:$('geo').value;
+ const freq={Continental:420,Mixed:240,Archipelago:104}[mode],fraction=[.32,.47,.60][$('cover').selectedIndex];
+ const table=Float32Array.from({length:65536},()=>rand()*2-1);
+ function noise(x,y){
+  const i=Math.floor(x),j=Math.floor(y),p=(i+256*j)&65535;
+  x-=i;y-=j;x*=x*(3-2*x);y*=y*(3-2*y);
+  return (1-y)*(table[p]*(1-x)+table[(p+1)&65535]*x)+y*(table[(p+256)&65535]*(1-x)+table[(p+257)&65535]*x);
+ }
+ height=new Float32Array(N);owner=new Int16Array(N).fill(-1);
+ const sample=[];
+ for(let k=0;k<N;k++){
+  let x=k%W,y=k/W|0,u=x+44*noise(x/94,y/94),v=y+44*noise(x/92+38,y/92);
+  let z=0,amp=1;
+  for(let s=freq;s>1.5;s*=.49){z+=amp*noise(u/s+17,v/s+64);amp*=.55}
+  height[k]=z-2.7*Math.pow(1-Math.min(1,x/170,(W-x)/170,y/112,(H-y)/112),3);
+  if(k%31===0)sample.push(height[k]);
+ }
+ sample.sort((a,b)=>a-b);const sea=sample[Math.floor(sample.length*(1-fraction))];
+ land=[];
+ for(let k=0;k<N;k++)if((height[k]-=sea)>0)land.push(k);
+ // Spread capitals over habitable land. Growth rates give each territory a different reach.
+ const pool=names.slice(),variation=[.25,.74,1.4][$('spread').selectedIndex];
+ nations=[];
+ for(let i=0;i<n;i++){
+  let best=-1,x,y;
+  for(let j=0;j<28;j++){
+   const k=land[Math.floor(rand()*land.length)],a=k%W,b=k/W|0;
+   let d=N;
+   for(const t of nations)d=Math.min(d,(a-t.x)**2+(b-t.y)**2);
+   if(d===0)continue;d*=.55+rand()*.45;
+   if(d>best){best=d;x=a;y=b}
+  }
+  nations.push({x,y,id:i,name:pool.splice(Math.floor(rand()*pool.length),1)[0],weight:Math.exp(-variation*2*rand()),ax:x+26*noise(x/58,y/58)+7*noise(x/13,y/13),ay:y+26*noise(x/58+92,y/58)+7*noise(x/13+52,y/13),area:0,neighbors:new Set(),coast:false});
+ }
+ for(const k of land){
+  const x=k%W,y=k/W|0;
+  const a=x+26*noise(x/58,y/58)+7*noise(x/13,y/13),b=y+26*noise(x/58+92,y/58)+7*noise(x/13+52,y/13);
+  let best=Infinity,id;
+  for(const t of nations){
+   const d=((a-t.ax)**2+(b-t.ay)**2)*t.weight;
+   if(d<best){best=d;id=t.id}
+  }
+  owner[k]=id;nations[id].area++;
+ }
+ // Interior distance transform finds space for names and traces coastlines.
+ const dist=new Uint16Array(N);
+ for(let k=W+1;k<N-W-1;k++){
+  const t=nations[owner[k]];
+  if(t)for(const j of [k-1,k+1,k-W,k+W]){
+   if(owner[j]<0)t.coast=true;else if(owner[j]!==t.id)t.neighbors.add(owner[j]);
+  }
+  dist[k]=owner[k]!==owner[k-1]||owner[k]!==owner[k-W]?0:1+Math.min(dist[k-1],dist[k-W]);
+ }
+ for(let k=N-W-2;k>W;k--){
+  let t=nations[owner[k]];
+  dist[k]=owner[k]!==owner[k+1]||owner[k]!==owner[k+W]?0:Math.min(dist[k],1+Math.min(dist[k+1],dist[k+W]));
+  if(t&&dist[k]>(t.room||0)){t.room=dist[k];t.x=k%W;t.y=k/W|0}
+ }
+ for(const t of nations){
+  let i=t.id%colors.length;
+  while([...t.neighbors].some(j=>nations[j].color===colors[i%colors.length])&&i<colors.length*2)i++;
+  t.color=colors[i%colors.length];
+ }
+ repaint=()=>shade(dist,randomSource(seed+'relief'));repaint();
+ $('summary').textContent=seed+'  ·  '+mode+'  ·  '+n+' nations  ·  '+Math.round(100*land.length/N)+'% land';
+ $('pick').replaceChildren(new Option('Inspect nation…',-1),...nations.map(t=>new Option(t.name,t.id)));
+ select(-1);fit();
+}
+function shade(dist,rand){
+ const img=pen.createImageData(W,H),d=img.data;
+ for(let k=0;k<N;k++){
+  const z=height[k],t=nations[owner[k]],i=k*4;
+  let r,g,b;
+  if(!t){
+   const q=Math.exp(z*2.4),s=dist[k]<14&&dist[k]%6===1?9:0;
+   r=4+q*20+s;g=34+q*77+s;b=53+q*72+s;
+  }else{
+   const relief=Math.max(-65,Math.min(65,((height[k+W+1]-height[k-W-1])*260+(height[k+3*W+3]-height[k-3*W-3])*110)))*(.5+Math.min(1,z));
+   const value=relief+rand()*12-7+Math.max(0,z-.89)*74;
+   [r,g,b]=political?t.color:[151,164,107];
+   r+=value;g+=value;b+=value;
+   if(political&&dist[k]<=1){r=246;g=225;b=176}
+   if(political&&dist[k]===2){r*=.7;g*=.7;b*=.7}
+  }
+  d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=255;
+ }
+ pen.putImageData(img,0,0);
+}
+function labels(c,s,x,y){
+ if(!political)return;
+ const boxes=[];
+ c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+ for(const t of nations.slice().sort((a,b)=>b.area-a.area)){
+  const px=t.x*s+x,py=t.y*s+y;
+  const size=Math.max(12,Math.min(38,(11+Math.sqrt(t.area)*.053)*Math.sqrt(s)));
+  c.font='bold '+size+'px Georgia';
+  const w=c.measureText(t.name).width/2+5;
+  let a=px,b=py;
+  for(let j=0;j<100;j++){
+   a=px+Math.cos(2.4*j)*Math.sqrt(j)*10;b=py+Math.sin(2.4*j)*Math.sqrt(j)*9;
+   if(a-w<x||a+w>x+W*s||b-size<y||b+size>y+H*s)continue;
+   if(!boxes.some(p=>Math.abs(p.a-a)<p.w+w&&Math.abs(p.b-b)<(size+p.size)*.62+6))break;
+  }
+  boxes.push({a,b,w,size});
+  if(t.id===selected){c.fillStyle='#062134';c.fillRect(a-w,b-size*.7,2*w,size*1.4)}
+  if(Math.hypot(a-px,b-py)>15){
+   c.strokeStyle='#ffeebf';c.lineWidth=1.5;c.beginPath();c.moveTo(a,b);c.lineTo(px,py);c.stroke();
+  }
+  c.strokeStyle=t.id===selected?'#062134':'#ffefcece';c.lineWidth=3;
+  c.strokeText(t.name,a,b);c.fillStyle=t.id===selected?'#ffda82':'#15202b';c.fillText(t.name,a,b);
+  t.hit={a,b,w,size};
+ }
+}
+function draw(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.drawImage(base,ox,oy,W*scale,H*scale);labels(ctx,scale,ox,oy);
+}
+function fit(){
+ const box=canvas.parentElement;
+ canvas.width=box.clientWidth;canvas.height=box.clientHeight;
+ zoom=1;scale=Math.min(canvas.width/W,canvas.height/H);
+ ox=(canvas.width-W*scale)/2;oy=(canvas.height-H*scale)/2;draw();
+}
+function magnify(f,x=canvas.width/2,y=canvas.height/2){
+ const next=Math.max(1,Math.min(6,zoom*f));
+ if(next===1)return fit();
+ ox=x-(x-ox)*next/zoom;oy=y-(y-oy)*next/zoom;scale*=next/zoom;zoom=next;draw();
+}
+function select(id){
+ selected=id;$('pick').value=id;const t=nations[id];
+ $('info').hidden=!t;
+ if(t)$('info').innerHTML='<b>'+t.name+'</b> · '+(100*t.area/land.length).toFixed(1)+'% of land · '+(t.coast?'Coastal':'Landlocked')+'<br>Land borders · '+([...t.neighbors].map(i=>nations[i].name).join(', ')||'None');
+}
+let drag;
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.offsetX,e.offsetY,ox,oy]};
+canvas.onpointermove=e=>{
+ if(!drag)return;
+ ox=drag[2]+e.offsetX-drag[0];oy=drag[3]+e.offsetY-drag[1];draw();
+};
+canvas.onpointercancel=()=>drag=null;
+canvas.onpointerup=e=>{
+ if(!drag)return;
+ const x=e.offsetX,y=e.offsetY;
+ if(Math.hypot(x-drag[0],y-drag[1])<5){
+  const a=Math.floor((x-ox)/scale),b=Math.floor((y-oy)/scale);
+  const hit=political&&nations.find(({hit:h})=>Math.abs(x-h.a)<h.w&&Math.abs(y-h.b)<h.size*.6);
+  select(hit?hit.id:a>=0&&a<W&&b>=0&&b<H?owner[b*W+a]:-1);draw();
+ }
+ drag=null;
+};
+canvas.onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.25:.8,e.offsetX,e.offsetY)};
+$('plus').onclick=()=>magnify(1.4);$('minus').onclick=()=>magnify(1/1.4);$('fit').onclick=fit;
+$('pick').onchange=e=>{select(+e.target.value);draw()};
+$('settings').onclick=()=>{$('options').hidden=!$('options').hidden;fit()};
+$('generate').onclick=()=>{$('key').value=crypto.getRandomValues(new Uint32Array(1))[0].toString(36);generate()};
+$('options').onsubmit=e=>{e.preventDefault();generate()};
+$('layer').onclick=()=>{political=!political;$('layer').textContent=political?'Hide borders':'Show borders';repaint();draw()};
+$('download').onclick=e=>{
+ const out=document.createElement('canvas');out.width=W;out.height=H;
+ const c=out.getContext('2d');c.drawImage(base,0,0);labels(c,1,0,0);draw();
+ e.currentTarget.href=out.toDataURL();
+};
+window.onresize=fit;generate();
+</script></html>
