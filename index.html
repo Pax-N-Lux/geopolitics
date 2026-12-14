@@ -12,8 +12,9 @@ dialog{background:#092437;color:#fff4df;border:1px solid #ffc974;max-width:min(9
 article{padding:14px;background:#11334a;border:1px solid #32546a;border-radius:8px}article b{font:26px Georgia}article div{margin-top:6px}.columns{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:30px}.columns .pair{line-height:1.8;align-items:center;display:grid;grid-template-columns:1fr 40% 32px}.columns meter{width:95%}#saved{display:grid;gap:8px;margin:15px 0;max-height:42vh;overflow:auto}#library input{width:100%}#library{border-radius:10px}header{gap:6px}header button{padding:8px 7px}#nation{color:#ffda82}
 #info{width:362px}#info .tip button{padding:3px;margin:0}#info .tip{font-size:13px}#info h3{margin-top:6px;padding-top:5px}#info p{margin:6px 0}#info .mission{font-size:12px}#info:has(#give){line-height:1.4}#info select{width:70%}#info input{width:26%}.tip,#preview{padding:8px;background:#12394c;border-radius:6px;margin-top:7px}#info .tip button{font-size:12px;padding:5px}#partners button{display:block;text-align:left;line-height:1.6;margin:8px 0;width:100%}#reply{color:#ffce8f}#info .mission{display:block;color:#ffdc92;margin:8px 0}#info h3{letter-spacing:1px}#market{color:#ffdb8f}
 #artsPanel,#academy{width:880px;max-width:94vw;border-radius:12px;padding:22px}.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.controls select{max-width:100%}dialog article b{font-size:19px}dialog p{line-height:1.45}#artsBody .cards{max-height:32vh;overflow:auto}dialog button:disabled{opacity:.6}header h1{font-size:25px}
+#academy progress{display:block;width:100%;margin:6px 0;accent-color:#6acdb6}#academy article{margin:6px 0}#learn,#begin,#loan{color:#ffdb91}#academy select{max-width:100%}#lessonBody{line-height:1.55}
 </style>
-<header><h1>✧ Geopolitics</h1><b id="turn"></b><button id="warning"></button><button id="observe">Observe</button><button id="market" hidden>Trade needs</button><button id="news" hidden>Reports</button><button id="end">End turn ›</button><button hidden id="nation">Dashboard</button><button hidden id="culture">Culture</button><button id="worlds">Worlds</button><button id="settings">World settings ▾</button><button id="generate">Generate new world</button></header>
+<header><h1>✧ Geopolitics</h1><b id="turn"></b><button id="warning"></button><button id="observe">Observe</button><button id="market" hidden>Trade needs</button><button id="news" hidden>Reports</button><button id="end">End turn ›</button><button hidden id="nation">Dashboard</button><button hidden id="learn">Learn</button><button hidden id="culture">Culture</button><button id="worlds">Worlds</button><button id="settings">World settings ▾</button><button id="generate">Generate new world</button></header>
 <form hidden id="options">
 <label>Seed<input id="key" maxlength="48" value="Meridian"></label>
 <label>Nations<select id="count"><option>10<option selected>20<option>30<option>40</select></label>
@@ -23,7 +24,7 @@ article{padding:14px;background:#11334a;border:1px solid #32546a;border-radius:8
 <button>Apply settings</button></form>
 <dialog id="dashboard"><button class="exit" onclick="this.parentElement.close()">Close</button><div id="content"></div></dialog>
 <dialog id="library"><button class="exit" onclick="this.parentElement.close()">Close</button><h2>Saved worlds</h2><p>Play or observe to autosave in this browser. Export a backup before clearing site data.</p><div id="saved"></div><button id="export">Export current world</button><p>World files contain all nations’ private information.</p><label>Import a copy<input type="file" id="import" accept=".json"></label></dialog>
-<dialog id="trades"><button class="exit" onclick="this.parentElement.close()">Close</button><h2>Trade needs</h2><p>Food balance per turn · Suggested agreements last 10 turns. Select a nation to review terms.</p><div id="partners"></div></dialog><dialog id="artsPanel"><button class="exit" onclick="this.parentElement.close()">Close</button><div id="artsBody"></div></dialog><main><canvas id="atlas" aria-label="World map. Drag to pan, scroll to zoom or select a nation below."></canvas>
+<dialog id="trades"><button class="exit" onclick="this.parentElement.close()">Close</button><h2>Trade needs</h2><p>Food balance per turn · Suggested agreements last 10 turns. Select a nation to review terms.</p><div id="partners"></div></dialog><dialog id="artsPanel"><button class="exit" onclick="this.parentElement.close()">Close</button><div id="artsBody"></div></dialog><dialog id="academy"><button class="exit" onclick="this.parentElement.close()">Close</button><div id="lessonBody"></div></dialog><main><canvas id="atlas" aria-label="World map. Drag to pan, scroll to zoom or select a nation below."></canvas>
 <aside id="info" hidden></aside><nav><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></nav></main>
 <dialog id="journal"><button onclick="this.parentElement.close()">Close</button><div id="reports"></div></dialog><footer><select aria-label="Trade routes" id="paths"><option value="Mine">My routes<option value="Known">Known routes<option value="Off">Hide routes</select><span id="summary"></span><select id="view" aria-label="Map layer"><option>Political<option>Needs<option>Food<option>Population<option>Resources<option>Talents</select><select id="pick" aria-label="Inspect nation"></select><button id="layer">Hide borders</button><a id="download" download="Geopolitics.png">Save PNG ↓</a></footer>
 <script>
@@ -268,7 +269,7 @@ function onView(t){
  for(const a of nations)for(const w of a.works||[])if(w.host===t.id)total++;
  return total;
 }
-function artBonus(t){return Math.min(15,6*disciplines(t).length)+Math.min(8,2*onView(t))}
+function artBonus(t){return Math.min(15,6*disciplines(t).reduce((s,k)=>s+benefit(t,k),0))+Math.min(8,2*onView(t))}
 function returnWork(a,w){
  const b=nations[w.host];
  w.host=a.id;w.until=0;
@@ -293,10 +294,10 @@ function validWork(w,id,n,i,round){
 function beauty(t){
  return percent(16+Math.min(30,90*t.high/t.area)+18*Number(t.coast)+14*Number(!!t.river)+12*Number(!!t.lake)+8*Number(!!t.delta)+12*Number(t.coast&&!t.neighbors.size));
 }
-function hospitality(t){return t.skills.includes('Hospitality')?1:0}
+function hospitality(t){return level(t,'Hospitality')}
 function appeal(t){
  const quality=values(t);
- return Math.round((beauty(t)+8*disciplines(t).length+Math.min(18,4*onView(t)))*(quality[3]+quality[4])/200*(1+hospitality(t)));
+ return Math.round((beauty(t)+8*disciplines(t).length+Math.min(18,4*onView(t)))*(quality[3]+quality[4])/200*(1+benefit(t,'Hospitality')+.15*benefit(t,'Navigation')));
 }
 function tourism(){
  const scores=nations.map(appeal);
@@ -387,6 +388,142 @@ function showCulture(){
 }
 $('culture').onclick=showCulture;
 
+// Study is a national commitment. Each active class reserves one tenth of residents.
+const subjects={
+ Agriculture:'Improves all staple production.',
+ Medicine:'Improves health and growth when food is plentiful.',
+ Engineering:'Raises material output and security.',
+ Commerce:'Improves the terms you can negotiate.',
+ Weaving:'Raises happiness and luxury production.',
+ Diplomacy:'Halves embassy costs and staffing. Further study improves acceptance.',
+ Fishing:'Improves fish production.',
+ Irrigation:'Improves grain and rice production.',
+ Metallurgy:'Improves iron and copper production.',
+ Navigation:'Draws more international visitors.',
+ Education:'Raises the knowledge gained from each study turn.',
+ Hospitality:'Enables tourism and expands visitor appeal.',
+ ...Object.fromEntries(arts.map(k=>[k,'Raises cultural happiness and enables original works.']))
+};
+const freshTraining=()=>({active:[],levels:{},points:{},started:0});
+const level=(t,k)=>Number((t.native||t.skills).includes(k))+(t.training?.levels[k]||0);
+const benefit=(t,k)=>Math.log2(1+level(t,k));
+const students=t=>Math.round(t.pop*t.training.active.length/10);
+function workforce(t){return Math.max(0,t.pop-assigned(t)-students(t))}
+function schoolRoom(t,k){
+ if(!Object.hasOwn(subjects,k))return 'Choose a discipline.';
+ if(t.training.started===turn)return 'Only one new study may start per turn.';
+ if(t.training.active.some(c=>c.k===k))return 'Already studying this discipline.';
+ if((t.training.active.length+1)*.1+assigned(t)/t.pop>1.00000001)return 'Insufficient free population.';
+ return '';
+}
+function enroll(t,k,teacher=null){
+ const c={k,teacher:teacher?.id??null,done:0,rate:1+(teacher?1:0)+Number(t.exposure.includes(k))+Math.floor(benefit(t,'Education'))};
+ t.training.active.push(c);t.training.started=turn;
+ remember(t,'Began '+k+(teacher?' with '+teacher.name:' independently')+'.');
+ if(teacher)remember(teacher,'Teaching '+k+' to '+t.name+'.');
+}
+function finishLessons(){
+ for(const t of nations){
+  const training=t.training;
+  training.active=training.active.filter(c=>{
+   training.points[c.k]=(training.points[c.k]||0)+c.rate;
+   if(++c.done<10)return true;
+   training.levels[c.k]=(training.levels[c.k]||0)+1;
+   if(!t.skills.includes(c.k))t.skills.push(c.k);
+   if(arts.includes(c.k)&&level(t,c.k)===1)createWork(t,c.k);
+   const msg=t.name+' mastered '+c.k+' · Level '+level(t,c.k)+'.';
+   remember(t,msg);if(t===me()||c.teacher===player)log(msg);
+   return false;
+  });
+ }
+}
+function autoStudy(t){
+ const rng=randomSource(seed+'-learn-'+turn+'-'+t.id);
+ if(t.training.active.length>=1+Number(t.traits.Curiosity>80)||t.training.started===turn)return false;
+ const hungry=forecast(t).net<0;
+ if(rng()>.08+t.traits.Curiosity*.003||forecast(t).remaining<10)return false;
+ const choices=Object.keys(subjects).filter(k=>!schoolRoom(t,k));
+ function priority(k){
+  const urgent=hungry&&k==='Agriculture';
+  const useful=k==='Fishing'?t.staple==='Fish':k==='Irrigation'?['Grain','Rice'].includes(t.staple):k==='Metallurgy'?t.good!=='Timber':true;
+  return !useful?-1:(urgent?6:0)+Number(t.exposure.includes(k))*.3+Number(!level(t,k))+rng()-.4*level(t,k);
+ }
+ const k=choices.map(k=>[k,priority(k)]).sort((a,b)=>b[1]-a[1])[0]?.[0];
+ if(!k)return false;
+ const teacher=nations.find(b=>b!==me()&&t.missions.has(b.id)&&level(b,k)>level(t,k)&&trust(b,t.id)>=50);
+ enroll(t,k,teacher);return true;
+}
+function studyProgress(t){
+ return '<h3>Learning · '+fmt(students(t))+' studying · '+fmt(workforce(t))+' producing</h3>'+
+ (t.training.active.map(c=>'<article><b>'+c.k+' · Level '+(level(t,c.k)+1)+'</b> · '+c.done+'/10 turns'+
+ '<progress max="10" value="'+c.done+'"></progress><small>'+(c.teacher===null?'Independent':'Teacher · '+nations[c.teacher].name)+' · +'+c.rate+' knowledge per turn · finishes T'+(turn+10-c.done)+'</small></article>').join('')||'<small>No current studies.</small>');
+}
+function instruction(t){
+ return t.skills.map((name,i)=>name+' · L'+level(t,name)+' · '+fmt((t.expertise[i]||0)+(t.training.points[name]||0))+' pts').join('<br>');
+}
+function school(){
+ const t=culturalView();
+ $('lessonBody').innerHTML='<h2>'+t.name+' · Learning</h2>'+
+ '<p>Start one discipline per turn. Each runs automatically for 10 turns, assigning 10% of your population. Knowledge is permanent.</p>'+
+ (observer?'':'<div class="controls"><label>Discipline<select id="subject">'+Object.keys(subjects).map(k=>'<option>'+k+'</option>').join('')+'</select></label><label>Instruction<select id="tutor"></select></label></div><div id="studyTerms"></div>')+
+ studyProgress(t)+'<h3>Current proficiency</h3>'+instruction(t);
+ if(!observer){
+  $('subject').onchange=tutorList;$('tutor').onchange=studyTerms;tutorList();
+ }
+ if(!$('academy').open)$('academy').showModal();
+}
+function tutorList(){
+ const t=me(),k=$('subject').value,options=[new Option('Independent study','self')];
+ for(const i of t.missions){
+  const b=nations[i];
+  if(level(b,k)>level(t,k))options.push(new Option('Learn from '+b.name,'from'+i));
+  if(level(t,k)>level(b,k))options.push(new Option('Teach '+b.name,'teach'+i));
+ }
+ $('tutor').replaceChildren(...options);studyTerms();
+}
+function lessonPlan(){
+ const a=me(),k=$('subject').value,v=$('tutor').value,teach=v.startsWith('teach');
+ const b=v==='self'?null:nations[Number(v.replace(/^\D+/,''))];
+ const pupil=teach?b:a,teacher=teach?a:b;
+ let reason=spent?'Your action has been used. Finish the turn to begin another study.':schoolRoom(pupil,k);
+ if(teacher&&level(teacher,k)<=level(pupil,k))reason='A teacher must be at a higher level.';
+ if(teach&&forecast(b).remaining<10)reason=b.name+' needs food before committing personnel.';
+ return {a,b,k,pupil,teacher,teach,reason};
+}
+function studyTerms(){
+ const {a,b,k,pupil,teacher,teach,reason}=lessonPlan();
+ const trades=teacher&&!teach?a.skills.filter(x=>level(a,x)>level(b,x)&&!schoolRoom(b,x)&&forecast(b).remaining>=10):[];
+ const terms=teacher?'<label>Agreement<select id="tuition"><option value="gift">Goodwill · no goods</option><option value="pay">'+pupil.name+' pays 3 '+pupil.good+' once</option>'+trades.map(x=>'<option value="'+x+'">Teach '+x+' in return</option>').join('')+'</select></label>':'';
+ const after=students(pupil)+pupil.pop*.1;
+ $('studyTerms').innerHTML='<p><b>'+k+' · Level '+(level(pupil,k)+1)+'</b> · '+subjects[k]+'</p>'+
+ '<p>'+pupil.name+' assigns about '+fmt(Math.round(pupil.pop*.1))+' people. '+(teacher?'Instruction adds 1 knowledge point per turn. ':'')+(pupil.exposure.includes(k)?'Travel exposure adds 1 point per turn. ':'')+'</p>'+
+ (reason?'<p class="risk">'+reason+'</p>':terms+'<p><button id="begin">'+(teach?'Teach '+b.name:'Start study')+' · 1 action</button> <span id="studyNotice" class="risk"></span></p>'+
+ (after>pupil.pop*.3?'<small>Heavy study commitments can cause food shortages.</small>':''))+
+ '<small>Embassy partners with different mastery levels appear under Instruction. Teaching preserves the teacher’s expertise.</small>';
+ if($('begin'))$('begin').onclick=beginStudy;
+}
+function beginStudy(){
+ const {a,b,k,pupil,teacher,teach,reason}=lessonPlan();
+ if(reason)return;
+ const deal=$('tuition')?.value;
+ const warn=msg=>$('studyNotice').textContent=msg;
+ if(teacher){
+  if(deal==='pay'){
+   if(stored(pupil,'material')<3)return warn('Insufficient material.');
+   if(teach&&trust(b,a.id)<45)return warn('Payment declined.');
+   withdraw(pupil,'material',3);deliver(teacher,'material',3,pupil.good);
+  }else if(deal==='gift'){
+   if(!teach&&trust(b,a.id)+b.traits.Generosity<70)return warn('Try barter instead.');
+   pupil.trust[teacher.id]=percent(trust(pupil,teacher.id)+2);
+  }else{
+   if(teach||schoolRoom(b,deal)||level(a,deal)<=level(b,deal))return;
+   enroll(b,deal,a);
+  }
+ }
+ enroll(pupil,k,teacher);spent=true;refresh();school();
+}
+$('learn').onclick=school;
+
 function populate(){
  turn=1;requests=[];pendingSpy=null;player=-1;observer=false;spent=false;events=[];offers=[];routes=[];$('paths').value="Mine";
  const random=randomSource(seed+'-economy'),choice=a=>a[Math.floor(random()*a.length)];
@@ -410,6 +547,7 @@ function populate(){
   }
   if(edition>=2&&(t.id===Math.floor(randomSource(seed+'-firstHost')()*nations.length)||randomSource(seed+'-hospitality-'+t.id)()<.25))t.skills.push('Hospitality');
   t.visits={guests:0,away:0,host:null};t.exposure=[];
+  t.native=t.skills.slice();t.training=freshTraining();
   const short=vulnerable.has(t.id);
   t.yieldRate=(short? .69+random()*.12:1.02+random()*.21)+(wet? .025:0)+(t.delta? .035:0)+(t.skills.includes('Agriculture')? .055:0);
   t.material=0;t.lux=0;
@@ -429,7 +567,7 @@ function assigned(t,count=t.missions.size){
 }
 function staffSummary(t){
  return '<h3>Embassy staffing</h3>'+t.missions.size+' abroad · '+fmt(staffPerMission(t))+' people each<br>'+
- '<b>'+fmt(assigned(t))+' assigned · '+fmt(t.pop-assigned(t))+' at home</b><br>'+
+ '<b>'+fmt(assigned(t))+' assigned · '+fmt(workforce(t))+' producing</b><br>'+
  '<small>0.1% per embassy, minimum 10 before the Diplomacy discount. Hosting is free. Assigned staff still eat but do not produce goods.</small>';
 }
 function closeMission(t){
@@ -451,11 +589,13 @@ function closeMission(t){
 function forecast(t){
  const need=Math.ceil(t.pop/1000);
  const workers=Math.sqrt(t.pop/t.initial);
- const grossFood=Math.round(Math.ceil(t.initial/1000)*workers*t.yieldRate*(t.focus?1.25:1));
- const grossMaterial=Math.round(t.initial/14000*workers*(t.skills.includes('Engineering')?1.25:1)*(t.focus? .5:1));
- const grossLux=Math.round(t.initial/22000*workers*(t.focus? .5:1));
+ const farming=.055*(benefit(t,'Agriculture')-Number(t.native.includes('Agriculture')));
+ const local=t.staple==='Fish'?'Fishing':['Grain','Rice'].includes(t.staple)?'Irrigation':null;
+ const grossFood=Math.round(Math.ceil(t.initial/1000)*workers*(t.yieldRate+farming+(local? .07*benefit(t,local):0))*(t.focus?1.25:1));
+ const grossMaterial=Math.round(t.initial/14000*workers*(1+.25*benefit(t,'Engineering')+(t.good==='Timber'?0:.12*benefit(t,'Metallurgy')))*(t.focus? .5:1));
+ const grossLux=Math.round(t.initial/22000*workers*(1+.1*benefit(t,'Weaving'))*(t.focus? .5:1));
  // Accumulate sub-unit production losses so small delegations matter.
- const share=assigned(t)/t.pop;
+ const share=Math.min(1,assigned(t)/t.pop+t.training.active.length/10);
  const carry=[];
  const [output,material,lux]=[grossFood,grossMaterial,grossLux].map((gross,i)=>{
   const loss=(t.staffCarry?.[i]||0)+gross*share;
@@ -489,7 +629,7 @@ const reasons=[
  'Nutrition, fresh water, medical skill and recent shortages.',
  'Reserves, self-sufficiency, engineering, terrain and dependence on imports.',
  'Starts at 50. Completed agreements build standing. Failing to supply a partner reduces it.',
- 'Sum of native talent proficiency points. New learning belongs to the next phase.'
+ 'Native expertise plus all points earned through study. Progress and mastery are permanent.'
 ];
 const percent=v=>Math.max(0,Math.min(100,Math.round(v)));
 function remember(t,msg){t.memory.unshift([turn,msg]);if(t.memory.length>60)t.memory.pop()}
@@ -519,10 +659,10 @@ function values(t){
  }
  const has=k=>t.skills.includes(k);
  return [t.pop,wealth,
-  Math.min(ceiling(t),percent(25+38*supply+Math.min(24,120*lux/f.need)+artBonus(t)+visitorBonus(t)-15*loss)),
-  percent(28+42*supply+12*!!(t.river||t.lake)+14*has('Medicine')-15*loss),
-  percent(17+Math.min(32,32*f.output/f.need)+Math.min(25,5*t.food/f.need)+10*has('Engineering')+8*(t.high>t.area*.17)+5*(!t.neighbors.size)-Math.max(0,f.need-f.output)*30/f.need),
-  t.rep,t.expertise.reduce((a,b)=>a+b,0)];
+  Math.min(ceiling(t),percent(25+38*supply+Math.min(24,120*lux/f.need)+artBonus(t)+visitorBonus(t)+3*benefit(t,'Weaving')-15*loss)),
+  percent(28+42*supply+12*!!(t.river||t.lake)+14*benefit(t,'Medicine')-15*loss),
+  percent(17+Math.min(32,32*f.output/f.need)+Math.min(25,5*t.food/f.need)+10*benefit(t,'Engineering')+8*(t.high>t.area*.17)+5*(!t.neighbors.size)-Math.max(0,f.need-f.output)*30/f.need),
+  t.rep,t.expertise.reduce((a,b)=>a+b,0)+Object.values(t.training.points).reduce((a,b)=>a+b,0)];
 }
 function record(){
  for(const t of nations){
@@ -540,7 +680,7 @@ function embassyCost(builder,host){
 const connected=(a,b)=>a.missions.has(b.id)||b.missions.has(a.id);
 function embassyChance(a,b){
  const temperament=.18*(b.traits.Sociability-50)-.12*(b.traits.Caution-50);
- const standing=.45*(a.rep-50)+.65*(trust(b,a.id)-50);
+ const standing=2*benefit(a,'Diplomacy')+.45*(a.rep-50)+.65*(trust(b,a.id)-50);
  const history=b.missions.has(a.id)?7:0;
  return Math.min(98,Math.max(10,Math.round(85+temperament+standing+history)));
 }
@@ -551,7 +691,7 @@ function refused(a,b){
 }
 function canStaff(a,b){
  const remaining=a.pop-embassyCost(a,b);
- return remaining>staffPerMission(a,remaining)*(a.missions.size+1);
+ return remaining*(1-a.training.active.length/10)>staffPerMission(a,remaining)*(a.missions.size+1);
 }
 function requestMission(a,b){
  if(!a||!b||a===b||a.missions.has(b.id)||!canStaff(a,b))return false;
@@ -600,7 +740,7 @@ function dashboard(t){
  const tendencies=traits.map(k=>'<div class="pair">'+k+' <meter max="100" value="'+t.traits[k]+'"></meter> '+t.traits[k]+'</div>').join('');
  const history=t.memory.map(([n,msg])=>'<p><b>T'+n+'</b> '+escapeText(msg)+'</p>').join('');
  const ties=[...new Set([...t.missions,...Object.keys(t.trust).map(Number)])].map(i=>nations[i].name+' '+trust(t,i)+'%').join(' · ');
- $('content').innerHTML='<h2>'+t.name+' · Turn '+turn+'</h2><p>Turns '+t.series[0][0]+'–'+turn+' · Change since last turn · Each chart has its own scale</p><div class="cards">'+cards+'<article><small>Native expertise</small><p>'+t.skills.map((k,i)=>k+' · '+t.expertise[i]).join('<br>')+'</p></article></div>'+
+ $('content').innerHTML='<h2>'+t.name+' · Turn '+turn+'</h2><p>Turns '+t.series[0][0]+'–'+turn+' · Change since last turn · Each chart has its own scale</p><div class="cards">'+cards+'<article><small>Expertise</small><p>'+instruction(t)+'</p></article></div>'+
  (privateView?'<div class="columns"><div><h3>Personality</h3>'+tendencies+staffSummary(t)+'<h3>Trust in partners</h3>'+(ties||'No contacts yet')+'</div><div><h3>National memory</h3>'+history+'</div></div>':'<p>Your trust in '+t.name+' · '+trust(me(),t.id)+'% · Personality and national memory are private.</p>');
  $('dashboard').showModal();$('dashboard').scrollTop=0;
 }
@@ -609,7 +749,7 @@ $('nation').onclick=()=>dashboard(me()||nations[selected]||nations[0]);
 const prefix='geo4.world.',lastKey='geo4.last',settings=['key','count','geo','cover','spread'];
 let slot,config,restoring=false;
 const escapeText=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const fields=['visits','exposure','works','staffCarry','intel','pop','food','material','lux','imports','change','focus','trust','rep','memory','series'];
+const fields=['training','visits','exposure','works','staffCarry','intel','pop','food','material','lux','imports','change','focus','trust','rep','memory','series'];
 function snapshot(){
  return {version:4,edition,requests,diplomacyTalent,pendingSpy,leader:me()?.name||'Observer',config,turn,player,observer,spent,routes,offers,events,states:nations.map(t=>({
   ...Object.fromEntries(fields.map(k=>[k,t[k]])),missions:[...t.missions]}))};
@@ -638,6 +778,12 @@ function validate(d){
  }
  ok(d.edition===undefined||nat(d.edition)&&d.edition<=2);
  for(const [i,t] of d.states.entries()){
+  t.training??=freshTraining();
+  const tr=t.training;
+  ok(nat(tr.started)&&tr.started<=d.turn&&Array.isArray(tr.active)&&tr.active.length<=10);
+  ok(tr.active.every(c=>typeof c.k==='string'&&Object.hasOwn(subjects,c.k)&&nat(c.done)&&c.done<10&&nat(c.rate)&&c.rate>0&&c.rate<=128&&(c.teacher===null||id(c.teacher))));
+  ok(new Set(tr.active.map(c=>c.k)).size===tr.active.length);
+  for(const scores of [tr.levels,tr.points])ok(scores&&typeof scores==='object'&&!Array.isArray(scores)&&Object.entries(scores).every(([k,v])=>Object.hasOwn(subjects,k)&&nat(v)));
   t.visits??={guests:0,away:0,host:null};t.exposure??=[];
   ok(nat(t.visits.guests)&&nat(t.visits.away)&&(t.visits.host===null||id(t.visits.host)));
   ok(Array.isArray(t.exposure)&&t.exposure.every(k=>typeof k==='string'&&/^[A-Za-z]{1,30}$/.test(k)));
@@ -664,7 +810,7 @@ function restore(d,key){
  try{
   settings.forEach((k,i)=>$(k).value=d.config[i]);generate(d.diplomacyTalent===true,d.edition??0);
   requests=d.requests??[];pendingSpy=d.pendingSpy??null;slot=key;({turn,player,observer,spent,routes,offers,events}=d);
-  nations.forEach((t,i)=>{for(const k of fields)t[k]=d.states[i][k];t.missions=new Set(d.states[i].missions)});
+  nations.forEach((t,i)=>{for(const k of fields)t[k]=d.states[i][k];t.missions=new Set(d.states[i].missions);for(const k of Object.keys(t.training.levels))if(level(t,k)>0&&!t.skills.includes(k))t.skills.push(k)});
   $('paths').value=observer?'Known':'Mine';repaint();update();fit();
  }finally{restoring=false}
  persist();
@@ -734,6 +880,7 @@ function computers(){
    const deal=contacts.filter(b=>b.id!==player&&!paired(t.id,b.id)).map(b=>aidOffer(t,b)).find(Boolean);
    if(deal){openDeal(deal);continue}
   }
+  if(autoStudy(t))continue;
   if(t.missions.size<1+Math.floor((t.traits.Sociability+t.traits.Curiosity/2)/16)){
    const choices=nations.filter(b=>b!==t&&!t.missions.has(b.id)&&
     !(b.id===player&&requests.includes(t.id))&&
@@ -766,12 +913,12 @@ function advance(){
   const f=forecast(t),missing=Math.max(0,f.need-t.food);
   t.staffCarry=production[t.id].carry;
   t.food=Math.max(0,t.food-f.need);
-  const growth=missing?-Math.min(.05,missing/f.need*.25):f.net>0?(t.skills.includes('Medicine')? .006:.004):0;
+  const growth=missing?-Math.min(.05,missing/f.need*.25):f.net>0?(.004+.002*benefit(t,'Medicine')):0;
   if(missing&&t.change>=0)remember(t,'Food shortage · '+missing+' units missing.');
   if(!missing&&t.change<0)remember(t,'Food supply restored.');
   t.change=Math.max(1-t.pop,Math.round(t.pop*growth));t.pop+=t.change;
  }
- turn++;spent=false;artTurn();tourism();
+ turn++;spent=false;finishLessons();artTurn();tourism();
  if(pendingSpy)resolveSpy();
  if(me())for(const b of nations){
   if(b===me()||!connected(me(),b)||paired(player,b.id))continue;
@@ -782,6 +929,8 @@ function advance(){
 }
 function refresh(){update();select(selected);draw()}
 function update(){
+ $('learn').hidden=!me()&&!observer;
+ $('learn').textContent=me()?.training.active.length?'Learn ('+me().training.active.length+')':'Learn';
  $('culture').hidden=!me()&&!observer;
  $('market').hidden=!me()&&!observer;
  record();persist();$('nation').hidden=!me()&&!observer;
@@ -853,7 +1002,7 @@ function need(t){
  return f.net<0?'Needs '+(-f.net)+' food/turn · '+f.remaining+' turns covered':f.net?'Food surplus +'+f.net+'/turn':'Food balanced';
 }
 function rate(t,g,h){
- return worth(g)/worth(h)*(1+(t.traits.Generosity-t.traits.Materialism)/500+(trust(t,player)-50)/300);
+ return worth(g)/worth(h)*(1+.04*benefit(me(),'Commerce')+(t.traits.Generosity-t.traits.Materialism)/500+(trust(t,player)-50)/300);
 }
 function suggestion(t){
  if(!me()||t===me()||!known(t)||paired(t.id,player))return;
@@ -1044,7 +1193,7 @@ function detail(t){
  (player===t.id?'<button id="focus" aria-pressed="'+t.focus+'">'+(t.focus?'Restore normal output':'Prioritize food')+'</button><br><small>Food priority raises staple output 25% and halves other production.</small>':'')+
  '<h3>Stores · output per turn</h3>'+row(t.good,fmt(t.material)+' · +'+f.material)+row(t.luxury,fmt(t.lux)+' · +'+f.lux)+
  Object.entries(t.imports).map(([name,q])=>row(name+' imported',fmt(q))).join('')+
- (player===t.id||observer?staffSummary(t):'')+'<h3>Native talents</h3>'+t.skills.join(' · ')+'<h3>Land borders</h3>'+([...t.neighbors].map(i=>nations[i].name).join(', ')||'None');
+ (player===t.id||observer?staffSummary(t):'')+'<h3>Mastered talents</h3>'+t.skills.join(' · ')+'<h3>Land borders</h3>'+([...t.neighbors].map(i=>nations[i].name).join(', ')||'None');
 }
 $('info').onclick=e=>{
  if(e.target.id==='close')select(-1);

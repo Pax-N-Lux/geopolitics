@@ -6,7 +6,7 @@
 
 Choose a nation, then open **Dashboard** for separate measures of population, wealth, happiness, health, security, reputation and knowledge. Each chart uses its own scale and shows up to 100 turns. National memory retains 60 recent events. Trust varies by partner. Embassies reveal economic indicators, while personality and private memories remain restricted to the nation's player and observers.
 
-Seeded personality differences influence food precautions, establishing contacts, partner preference and trade terms. Aggression, ambition and honesty are recorded for future mechanics. Knowledge reflects initial proficiency until learning is added. No composite score or win condition.
+Seeded personality differences influence food precautions, establishing contacts, partner preference and trade terms. Aggression, ambition and honesty are recorded for future mechanics. Knowledge combines initial proficiency and all points earned through study. No composite score or win condition.
 
 **Worlds** lists local saves and supports JSON export and import. Choosing a nation or observing starts an autosave. Reloading resumes the last active world. Generating another map leaves previous saves available. Use export for backups and transfers. Files contain the entire world including private information. Time advances only with End turn.
 
@@ -65,3 +65,9 @@ Open Culture after choosing a nation. Music, Painting, Sculpture, Dance, Literat
 ## 5B · Tourism
 
 Natural beauty comes from relief, coasts, rivers, lakes, deltas and islands. Hospitality enables hosting. Visitors favor nearby destinations with appealing scenery, culture, health and security. Each turn visitors return home without consuming resources, spending currency or requiring embassies. Travel can improve happiness, trust and reputation and expose people to new disciplines. Exposure never grants proficiency. See Culture for the last turn's visits.
+
+## 5C · Learning
+
+Open Learn to start one study per turn using your action. Each study occupies 10% of the current population for ten turns. Studies in different subjects can overlap. Students still need food and do not produce goods. Completion releases the students and permanently adds one level. Repeat a subject to deepen mastery indefinitely.
+
+Independent study earns one knowledge point per turn. A more advanced embassy partner can teach through goodwill, barter or reciprocal instruction. Teaching preserves knowledge. Each learner supplies its own students. Instruction, travel exposure and Education can increase points earned per turn. All studies take the same ten turns.
