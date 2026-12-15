@@ -476,7 +476,7 @@ function schoolRoom(t,k){
 }
 function enroll(t,k,teacher=null){
  if(teacher)exchange(t,teacher,teacher.name+' teaching '+k,1);
- const c={k,teacher:teacher?.id??null,done:0,rate:1+schools(t)+(teacher?1:0)+Number(t.exposure.includes(k))+Math.floor(benefit(t,'Education'))};
+ const c={k,teacher:teacher?.id??null,done:0,rate:1+federationBonus(t)+schools(t)+(teacher?1:0)+Number(t.exposure.includes(k))+Math.floor(benefit(t,'Education'))};
  t.training.active.push(c);t.training.started=turn;
  remember(t,'Began '+k+(teacher?' with '+teacher.name:' independently')+'.');
  if(teacher)remember(teacher,'Teaching '+k+' to '+t.name+'.');
@@ -558,7 +558,7 @@ function studyTerms(){
  '<p>'+pupil.name+' assigns about '+fmt(Math.round(pupil.pop*.1))+' people. '+(teacher?'Instruction adds 1 knowledge point per turn. ':'')+(pupil.exposure.includes(k)?'Cultural exposure adds 1 point per turn. ':'')+'</p>'+
  (reason?'<p class="risk">'+reason+'</p>':terms+(teach?'':studyPreview(a))+'<p><button id="begin">'+(teach?'Teach '+b.name:'Start study')+' · 1 action</button> <span id="studyNotice" class="risk"></span></p>'+
  (after>pupil.pop*.3?'<small>Heavy study commitments can cause food shortages.</small>':''))+
- (schools(pupil)?'<p>Schools add '+schools(pupil)+' knowledge per turn to new studies.</p>':'')+'<small>Embassy partners with different mastery levels appear under Instruction. Teaching preserves the teacher’s expertise.</small>';
+ (federationBonus(pupil)?'<p>Federation · +1 knowledge per turn for new studies.</p>':'')+ (schools(pupil)?'<p>Schools add '+schools(pupil)+' knowledge per turn to new studies.</p>':'')+'<small>Embassy partners with different mastery levels appear under Instruction. Teaching preserves the teacher’s expertise.</small>';
  if($('begin'))$('begin').onclick=beginStudy;
 }
 function beginStudy(){
@@ -721,7 +721,7 @@ const categories={
  Learning:'Start a study or teaching agreement',
  Construction:'Start a building',
  Territory:'Settle, support a region, transfer land or act in a war',
- Diplomacy:'Request an embassy or propose an alliance',
+ Diplomacy:'Request an embassy, propose a pact or manage a federation',
  Trade:'Make a trade agreement',
  Aid:'Send an unconditional gift',
  Culture:'Loan an artwork or start a festival',
@@ -870,6 +870,59 @@ function replaceMinister(t,face,envoy){
  remember(t,old+' succeeded by '+nameOf(t)+'. National agreements stand.');
 }
 function pairMatch(r,a,b){return r.a===a.id&&r.b===b.id||r.b===a.id&&r.a===b.id}
+function federationBonus(t){
+ return Number(globe.pacts.some(p=>p.federal&&involves(p,t.id)));
+}
+function mutualTrust(a,b){return Math.min(trust(a,b.id),trust(b,a.id))}
+function federalReady(a,b){
+ return allies(a,b)&&!busyBorder(a)&&!busyBorder(b)&&mutualTrust(a,b)>=75;
+}
+function federalWilling(t,confidence){
+ return confidence+(t.traits.Loyalty+t.traits.Curiosity-t.traits.Ambition)/5>=80;
+}
+function federationChange(p,join){
+ const a=nations[p.a],b=nations[p.b];
+ if(join){
+  p.federal=true;p.end=0;
+  solidarity(a,b,a.name+' and '+b.name+' formed a federation. Both remain independent.',1);
+ }else{
+  globe.pacts=globe.pacts.filter(v=>v!==p);
+  solidarity(a,b,a.name+' and '+b.name+' ended their federation and protection pact.',0);
+ }
+}
+function federationPanel(a,t,r){
+ if(!r)return '';
+ const ready=r.federal||federalReady(a,t);
+ return '<h3>Federation</h3><p>Keep both nations independent and extend mutual protection until either leaves or trust drops below 50 in either direction. New studies gain +1 knowledge per turn, regardless of partner count.</p>'+
+ (r.federal?'<p>Active · Leaving also ends mutual protection.</p>':'<p>Requires 75 mutual trust and peace. Both nations must agree.</p>')+
+ (used('Diplomacy')?'Diplomacy action used.':ready?'<button id="federal">'+(r.federal?'Leave':'Propose')+' federation · 1 Diplomacy action</button>':'');
+}
+function unionChoice(t,host,confidence,links){
+ const [pop,wealth,happy,,security,rep]=values(t);
+ const history=t.series.filter(row=>row[0]<turn).slice(-5);
+ const declining=history.length===5&&pop<history[0][1]*.98;
+ const f=forecast(t),h=forecast(host);
+ const hungry=f.net<0&&f.remaining<=5;
+ const exposed=security<50&&values(host)[4]>=security+15;
+ const reasons=[];
+ let pressure=0;
+ if(hungry&&h.net>=-f.net){pressure+=55;reasons.push('food reserves running out')}
+ if(declining&&host.change>=0){pressure+=35;reasons.push('population decline')}
+ if(exposed){pressure+=40;reasons.push('weak security')}
+ if(happy<55&&values(host)[2]>happy+10){pressure+=35;reasons.push('low happiness')}
+ const independence=25+t.traits.Ambition*.25+rep*.15+Math.min(15,wealth*200/pop)+Math.min(12,links*2)+Math.max(0,happy-70)*.6;
+ const yes=pressure>0&&pressure+(confidence-75)*.6>=independence;
+ return {yes,reason:yes?reasons.join(', '):pressure?'The benefits do not justify giving up independence.':'No urgent need that unification would resolve.'};
+}
+function inviteUnion(a,b){
+ if(b===me()||!federalReady(a,b)||!connected(a,b))return false;
+ const choice=unionChoice(b,a,mutualTrust(a,b),active().filter(t=>t!==b&&connected(t,b)).length);
+ const msg=b.name+(choice.yes?' accepted':' declined')+' unification with '+a.name+'. '+choice.reason;
+ note(msg,[a.id,b.id],'Diplomacy');
+ if(observer||a===me())log(msg);
+ if(choice.yes)return acquire(b.regions[0],b,a,'union');
+ return false;
+}
 function allies(a,b){return globe.pacts.some(r=>pairMatch(r,a,b))}
 function formPact(a,b){
  globe.pacts.push({a:a.id,b:b.id,end:turn+20});
@@ -877,7 +930,7 @@ function formPact(a,b){
 }
 function tiesPanel(t){
  const list=globe.pacts.filter(r=>r.a===t.id||r.b===t.id);
- return '<details><summary>Alliances · '+list.length+'</summary>'+ (list.map(r=>'<p>'+nations[r.a===t.id?r.b:r.a].name+' · '+(r.end-turn)+' turns left</p>').join('')||'<small>No active pacts.</small>')+'</details>';
+ return '<details><summary>Alliances · '+list.length+'</summary>'+ (list.map(r=>'<p>'+nations[r.a===t.id?r.b:r.a].name+' · '+(r.federal?'Federation':(r.end-turn)+' turns left')+'</p>').join('')||'<small>No active pacts.</small>')+'</details>';
 }
 function talks(t){
  if(contested(me(),t)){
@@ -886,8 +939,16 @@ function talks(t){
  }
  const a=me(),r=globe.pacts.find(p=>pairMatch(p,a,t)),ask=globe.petitions.includes(t.id);
  $('reachBody').innerHTML='<h2>'+t.name+'</h2><h3>Mutual protection</h3><p>Both partners gain 8 security for 20 turns and agree to respect their shared border. National trust survives a change of minister.</p>'+
- (r?'Active · '+(r.end-turn)+' turns remaining':ask?'<button id="agree">Accept pact</button> <button id="rejectPact">Decline</button>':contested(a,t)?'Settle the dispute first.':!connected(a,t)?'Establish an embassy first.':used('Diplomacy')?'Diplomacy action used this turn.':'<button id="proposePact">Propose pact · 1 Diplomacy action</button>')+disputePanel(a,t);
+ (r?(r.federal?'Federated · ongoing':'Active · '+(r.end-turn)+' turns remaining'):ask?'<button id="agree">Accept pact</button> <button id="rejectPact">Decline</button>':contested(a,t)?'Settle the dispute first.':!connected(a,t)?'Establish an embassy first.':used('Diplomacy')?'Diplomacy action used this turn.':'<button id="proposePact">Propose pact · 1 Diplomacy action</button>')+federationPanel(a,t,r)+disputePanel(a,t);
  $('reach').showModal();
+ if($('federal'))$('federal').onclick=()=>{
+  if(used('Diplomacy'))return;
+  useAction('Diplomacy');
+  if(r.federal)federationChange(r,false);
+  else if(federalReady(a,t)&&federalWilling(t,mutualTrust(a,t)))federationChange(r,true);
+  else{log(t.name+' declined federation with '+a.name+'.');$('reachBody').innerHTML='<h2>'+t.name+' declined federation</h2><p>The protection pact remains in force.</p>';refresh();return}
+  $('reach').close();refresh();
+ };
  const answer=accept=>{globe.petitions=globe.petitions.filter(i=>i!==t.id);if(accept)formPact(a,t);$('reach').close();refresh()};
  if($('agree')){$('agree').onclick=()=>answer(true);$('rejectPact').onclick=()=>answer(false)}
  if($('proposePact'))$('proposePact').onclick=()=>{
@@ -901,7 +962,9 @@ function talks(t){
  wireDispute(a,t);
 }
 function diplomacyTurn(){
+ for(const p of [...globe.pacts])if(p.federal&&mutualTrust(nations[p.a],nations[p.b])<50)federationChange(p,false);
  globe.pacts=globe.pacts.filter(p=>{
+  if(p.federal)return true;
   if(p.end>turn)return true;note('Alliance expired · '+nations[p.a].name+' and '+nations[p.b].name,[p.a,p.b],'Diplomacy');
   const a=nations[p.a],b=nations[p.b];
   if(a===me()||b===me()||observer)log('Alliance expired · '+a.name+' and '+b.name);
@@ -910,6 +973,10 @@ function diplomacyTurn(){
  succession();resolveClaims();
 }
 function international(t,contacts,expanded){
+ if(roll('federate',turn,t.id)<.06){
+  const b=contacts.find(o=>o!==me()&&federalReady(t,o)&&!globe.pacts.some(p=>p.federal&&pairMatch(p,t,o))&&[t,o].every(v=>federalWilling(v,mutualTrust(t,o))));
+  if(b){federationChange(globe.pacts.find(p=>pairMatch(p,t,b)),true);return true}
+ }
  if(roll('policy',turn,t.id)<.045){
   const b=contacts.find(o=>!allies(t,o)&&trust(t,o.id)>=50&&trust(o,t.id)>=50&&!contested(t,o));
   if(b===me()&&b){
@@ -1122,7 +1189,7 @@ function regionCard(r){
     const price=landPrice(r),skill=a.skills.find(k=>level(a,k)>level(t,k)&&!schoolRoom(t,k));
     html+='<h3>Negotiated annexation</h3><p>Offer '+price+' '+a.good+' for this region. Only accepted offers transfer goods.</p><button id="buyLand" '+(stored(a,'material')<price?'disabled':'')+'>Offer materials</button> <button id="buyFood" '+(a.food<price*3?'disabled':'')+'>Offer '+price*3+' '+a.staple+'</button>'+(skill&&known(t)?'<p><button id="buyTeach">Offer 10 turns of '+skill+' instruction and '+price+' food</button></p>':'')+
     '<h3>Exchange regions</h3><label>Your region<select id="swapLand">'+held(a).map(o=>'<option value="'+o.id+'">'+o.name+' · '+fmt(o.pop)+'</option>').join('')+'</select></label><button id="swapOffer">Offer exchange</button>'+
-    '<h3>Unification</h3><p>Invite all of '+t.name+' to join '+a.name+'. Requires a pact and mutual trust of 75.</p><button id="unify">Invite unification</button>';
+    '<h3>Unification</h3><p>Invite all of '+t.name+' to join '+a.name+'. Requires a pact, 75 mutual trust and their consent. Only a serious hardship that joining would ease can justify surrendering sovereignty. Federation under Relations preserves independence.</p><button id="unify">Invite unification</button>';
    }else html+='<p>Peaceful negotiations require an embassy and no active dispute.</p>';
    if(canClaim(a,t)&&adjacent(r,a))html+='<h3>Territorial war</h3><p>Contest this region for three turns. Lose 6 reputation and risk a border region of your own. Both sides can seek peace.</p><button id="war">Declare war</button>';
   }
@@ -1140,15 +1207,20 @@ function regionCard(r){
  handle('releaseLand',()=>confirm('Make '+r.name+' an independent nation?')&&independence(a,r));
  handle('war',()=>confirm('Declare war over '+r.name+'?')&&claim(a,t,r));
  for(const id of ['swapOffer','buyLand','buyFood','buyTeach','unify'])handle(id,()=>{
+  if(id==='unify'){
+   if(!federalReady(a,t)){alert('An alliance and mutual trust of 75 are required.');return false}
+   if(!inviteUnion(a,t))alert(events[0]);
+   return true;
+  }
   const other=provinces[+$('swapLand').value],price=landPrice(r);
-  const consent=id==='unify'?allies(a,t)&&Math.min(trust(a,t.id),trust(t,a.id))>=75:
+  const consent=
     id==='swapOffer'?other.pop>=r.pop*.75&&other.quality>=r.quality-1&&trust(t,a.id)>=40:
     t.regions.length>1&&trust(t,a.id)>=45&&r.pop<t.pop*.55;
   if(!consent){log(t.name+' declined the proposal for '+r.name+'.');exchange(a,t,'Territorial proposal declined.',0);return}
   const subject=a.skills.find(k=>level(a,k)>level(t,k)&&!schoolRoom(t,k));
   const food=id==='buyFood'?price*3:id==='buyTeach'?price:0;
   if((id==='buyLand'&&stored(a,'material')<price)||food>a.food||(id==='buyTeach'&&!subject))return false;
-  if(!acquire(r,t,a,id==='unify'?'union':id==='swapOffer'?'swap':'agreement',id==='swapOffer'?other:null))return false;
+  if(!acquire(r,t,a,id==='swapOffer'?'swap':'agreement',id==='swapOffer'?other:null))return false;
   if(id==='buyLand'){withdraw(a,'material',price);deliver(t,'material',price,a.good)}
   if(food){a.food-=food;t.food+=food}
   if(id==='buyTeach')enroll(t,subject,a);
@@ -1232,7 +1304,7 @@ function autoTerritory(a,partners){
  if(aiFrontier(a))return true;
  if(turn<15||roll('annex',turn,a.id)>.022)return false;
  const b=partners.find(t=>t!==me()&&!busyBorder(t)&&allies(a,t)&&Math.min(trust(t,a.id),trust(a,t.id))>=75&&t.regions.length<a.regions.length);
- if(b&&b.regions.length<=2)return acquire(b.regions[0],b,a,'union');
+ if(b&&b.regions.length<=2){inviteUnion(a,b);return true}
  return false;
 }
 function landPrice(r){return 40*r.quality+Math.ceil(r.area/150)}
@@ -1620,6 +1692,7 @@ function capture(){
  p.reserves=active().map(t=>[t.id,t.staple,t.good,t.luxury,{...t.imports}]);
  p.ministers=active().map(t=>[t.id,nameOf(t)]);
  p.pacts=globe.pacts.map(r=>[r.a,r.b,r.end]);
+ p.federations=globe.pacts.filter(r=>r.federal).map(r=>[r.a,r.b]);
  p.construction=structuredClone(globe.sites);p.upkeep=active().map(t=>[t.id,staffOnDuty(t),workforce(t),upkeepBudget(t)]);
  p.projects=globe.projects.map(p=>[p.nation,p.region,p.people,p.end]);
  p.ties=active().flatMap(t=>[...t.missions].map(i=>[t.id,i,trust(t,i),trust(nations[i],t.id)]));
@@ -1745,7 +1818,7 @@ function bookDownload(contents,ext){
  a.href=URL.createObjectURL(new Blob([contents],{type:ext==='txt'?'text/plain;charset=utf-8':'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 $('readBook').onclick=()=>bookDownload(['Geopolitics · '+seed+' · Turn '+turn,$('bookNote').textContent,'',...matches().map(e=>'T'+e.n+'  '+e.kind+(e.recovered?' [Recovered]':'')+'  '+e.ids.map(i=>nations[i].name).join(' / ')+'  '+e.msg+(e.detail?'\n    '+e.detail:''))].join('\n'),'txt');
-$('dataBook').onclick=()=>bookDownload(JSON.stringify({game:'Geopolitics',seed,config,opening:globe.founding?'One homeland':'Established',turn,nations:nations.map(t=>({id:t.id,name:t.name,traits:t.traits,native:t.native})),regions:provinces.map(r=>({id:r.id,name:r.name,deposit:r.res,quality:r.quality,area:r.area})),columns:{upkeep:['Nation','Operating staff','Producing','Upkeep in tenths per 10 turns'],reserves:['Nation','Staple','Material','Luxury','Imports'],ministers:['Nation','Name'],pacts:['Nation','Partner','End'],projects:['Nation','Region','Settlers','End'],production:['Nation','Food produced','Food needed','Material output','Luxury output','Regional output'],stats:bookFields,owners:'Nation ID by region, -2 unoccupied',regional:['Population','Cohesion'],routes:['Sender','Partner','Sent','Quantity','Received','Quantity','Turns remaining'],studies:['Nation','Subject','Progress','Rate','Teacher'],ties:['Embassy','Host','Trust','Reverse trust']},...opened}),'json');
+$('dataBook').onclick=()=>bookDownload(JSON.stringify({game:'Geopolitics',seed,config,opening:globe.founding?'One homeland':'Established',turn,nations:nations.map(t=>({id:t.id,name:t.name,traits:t.traits,native:t.native})),regions:provinces.map(r=>({id:r.id,name:r.name,deposit:r.res,quality:r.quality,area:r.area})),columns:{upkeep:['Nation','Operating staff','Producing','Upkeep in tenths per 10 turns'],reserves:['Nation','Staple','Material','Luxury','Imports'],ministers:['Nation','Name'],federations:["Nation","Partner"],pacts:['Nation','Partner','End'],projects:['Nation','Region','Settlers','End'],production:['Nation','Food produced','Food needed','Material output','Luxury output','Regional output'],stats:bookFields,owners:'Nation ID by region, -2 unoccupied',regional:['Population','Cohesion'],routes:['Sender','Partner','Sent','Quantity','Received','Quantity','Turns remaining'],studies:['Nation','Subject','Progress','Rate','Teacher'],ties:['Embassy','Host','Trust','Reverse trust']},...opened}),'json');
 $('openBook').onclick=async()=>{
  if(!me()&&!observer)return;
  opened=await wholeArchive();offset=0;
@@ -1928,6 +2001,7 @@ function validate(d){
   ok(g.current===null||(nat(g.current.type)&&g.current.type<6&&nat(g.current.end)&&Array.isArray(g.current.ids)&&g.current.ids.every(id)));
   ok(Array.isArray(g.moves)&&g.moves.every(r=>pair(r)&&nat(r.count))&&Array.isArray(g.petitions)&&g.petitions.every(i=>id(i)&&i!==d.player));
   for(const rs of [g.claims,g.pacts])ok(Array.isArray(rs)&&rs.every(r=>pair(r)&&nat(r.end)));
+  ok(g.pacts.every(p=>p.federal===undefined||p.federal===true));
   for(const t of d.states){
    ok(nat(t.face)&&t.face<40&&typeof t.ministerName==='string'&&/^[A-Za-z ]{2,60}$/.test(t.ministerName)&&['Closed','Open','Refugees only'].includes(t.welcome));
    ok(['style','tone','candor','patience'].every(k=>nat(t.envoy[k])&&t.envoy[k]<3));
