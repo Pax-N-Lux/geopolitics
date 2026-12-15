@@ -46,7 +46,7 @@ article{padding:14px;background:#11334a;border:1px solid #32546a;border-radius:8
 #negotiation details{color:#c2d6e0;font-size:13px;margin-top:14px}
 #negotiation summary{cursor:pointer}
 @media(max-width:570px){#negotiation{padding:14px}.shipments{grid-template-columns:1fr;gap:6px}.shipments section{padding:10px}.shipmentFields{margin:5px 0}#negotiation h2{font-size:21px}#negotiation #preview{font-size:13px;line-height:1.4}#negotiation .pair{margin-top:6px}.tradeLength{margin:8px 0}}#construction{width:850px;max-width:95vw;max-height:93dvh;border-radius:12px;padding:20px}#construction h2{margin-bottom:14px}#construction select{max-width:100%}#construction .controls label{max-width:100%}#blueprints{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}#blueprints article{display:flex;flex-direction:column;gap:8px}#blueprints article p{margin:0 0 auto}#blueprints article b{font:20px Georgia}#blueprints article button:disabled{opacity:.45}#blueprints button[data-start]:enabled,#build{background:#ffda8b;color:#102537;font-weight:bold}#blueprints .risk,#blueprints .safe{font-size:13px}.shelf{display:flex;gap:10px;flex-wrap:wrap}.shelf span{padding:6px 10px;background:#16384e;border-radius:5px}#siteStatus{margin:10px 0}#siteStatus p{margin:8px 0}#build{margin-right:6px}#turn{font:15px system-ui;color:#ffda8b}#actionDialog{width:420px;border-radius:12px;padding:20px}#actionList>div{border-top:1px solid #395467;padding:7px 0}#actionList .muted{color:#c0cdd3}#actionDialog p{font-size:13px}#actionList .pair{margin-bottom:3px}</style>
-<header><h1>✧ Geopolitics</h1><button id="turn" title="View turn actions"></button><dialog id="actionDialog"><button class="exit" onclick="this.parentElement.close()">Close</button><h2>Turn actions</h2><p>One action per category. End your turn whenever you’re ready.</p><details><summary id="laborSummary"></summary><div id="laborDetail"></div></details><div id="actionList"></div><p>Planning, operating policies and responses to incoming offers are free. Ongoing work continues automatically.</p></dialog><button id="warning"></button><button id="observe">Observe</button><button id="market" hidden>Trade needs</button><button id="news" hidden>Reports</button><button id="end">End turn ›</button><button hidden id="nation">Dashboard</button><button hidden id="learn">Learn</button><button hidden id="culture">Culture</button><button popovertarget="worldMenu">World ▾</button><div id="worldMenu" popover onclick="if(event.target.tagName==='BUTTON')this.hidePopover()"><button id="openBook" hidden>World chronicle</button><button id="away" hidden>Away play</button><button id="worlds">Saved worlds</button><button id="settings">World settings ▾</button><button id="generate">Generate new world</button></div></header>
+<header><h1>✧ Geopolitics</h1><button id="turn" title="View turn actions"></button><dialog id="actionDialog"><button class="exit" onclick="this.parentElement.close()">Close</button><h2>Turn actions</h2><p>One action per category. End your turn whenever you’re ready.</p><details><summary id="laborSummary"></summary><div id="laborDetail"></div></details><div id="actionList"></div><p>Planning, operating policies and responses to incoming offers are free. Ongoing work continues automatically.</p></dialog><button id="warning"></button><button id="observe">Observe</button><button id="market" hidden>Trade needs</button><button id="news" hidden>Reports</button><button id="end">End turn ›</button><button hidden id="nation">Dashboard</button><button hidden id="learn">Learn</button><button hidden id="culture">Culture</button><button popovertarget="worldMenu">World ▾</button><div id="worldMenu" popover onclick="if(event.target.tagName==='BUTTON')this.hidePopover()"><button hidden id="watchWorld">Observer mode</button><button id="openBook" hidden>World chronicle</button><button id="away" hidden>Away play</button><button id="worlds">Saved worlds</button><button id="settings">World settings ▾</button><button id="generate">Generate new world</button></div></header>
 <form hidden id="options">
 <label>Seed<input id="key" maxlength="48" value="Meridian"></label>
 <label>Starting territory<select id="opening"><option value="founding">One homeland</option><option value="established">Established nations</option></select></label>
@@ -687,7 +687,23 @@ function closeMission(t){
  const msg='Closed your embassy in '+t.name+' · '+fmt(freed)+' staff released.';
  remember(a,msg);remember(t,a.name+' withdrew its embassy.');log(msg);refresh();
 }
-let globe;
+let globe,turnGlow;
+function highlightTurn(id){
+ const a=me(),r=provinces[id]||a.regions.find(v=>v.name===a.name+' Homeland')||a.regions[0];
+ if(!r)return;
+ const mask=document.createElement('canvas');mask.width=W;mask.height=H;
+ const c=mask.getContext('2d'),pixels=c.createImageData(W,H);
+ for(let i=0;i<N;i++)if(district[i]===r.id)pixels.data.set([255,222,69,255],4*i);
+ c.putImageData(pixels,0,0);
+ const g=turnGlow={mask,r,player,start:performance.now()};
+ function frame(){
+  if(g!==turnGlow)return;
+  if(performance.now()-g.start>=2000||player!==g.player||provinces[g.r.id]!==g.r)turnGlow=null;
+  else setTimeout(frame,50);
+  draw();
+ }
+ frame();
+}
 const phenomena=['Drought','Flood','Earthquake','Hurricane','Bountiful harvest','Resource discovery'];
 const roll=(tag,...args)=>randomSource(JSON.stringify([seed,tag,...args]))();
 const interval=(tag,n)=>5+Math.floor(6*roll(tag,n));
@@ -1004,6 +1020,7 @@ function drawRegions(c,s,x,y){
  c.save();c.globalAlpha=zoom>=1.45?.85:.35;c.drawImage(lines,x,y,W*s,H*s);c.restore();
  c.save();c.textAlign='center';c.font='bold 12px system-ui';c.lineWidth=3;c.strokeStyle='#102835';c.fillStyle='#fff0bd';
  for(const r of provinces)if(r.owner<0&&(zoom>=1.9||reserved(r)||!globe.founding)||zoom>=3){
+  if(reserved(r))continue;
   const label=r.owner<0?(reserved(r)?'⚑ ':'◇ ')+r.res:String(r.id+1)+' · '+r.res;
   c.strokeText(label,x+r.x*s,y+r.y*s);c.fillText(label,x+r.x*s,y+r.y*s);
  }
@@ -1082,9 +1099,10 @@ function adjacent(r,t){return [...r.near].some(i=>provinces[i].owner===t.id)}
 function regionCard(r){
  const t=nations[r.owner],a=me();
  let html=briefer(r)+(t&&known(t)?buildingSummary(r):'')+(t&&t===a?'<button id="regionBuild">Build here</button> ':'');
- if(!t&&(!a||used('Territory'))&&reserved(r))html+='<p>Settlement underway · '+nations[reserved(r).nation].name+'</p>';
+ const project=reserved(r);
+ if(project)html+='<h3>'+nations[project.nation].name+' · Settling</h3><p>'+fmt(project.people)+' settlers · Completion on turn '+project.end+'</p>';
  if(!t&&a&&used('Territory'))html+='<p>Territory action already used this turn.</p>';
- if(a&&!used('Territory')){
+ if(a&&!project&&!used('Territory')){
   if(!t)html+=settlementPanel(a,r);
   else if(t===a){
    html+='<button id="support" '+(a.food<20?'disabled':'')+'>Community support · 20 food · +12 cohesion</button>';
@@ -1407,7 +1425,7 @@ function regionList(t){
 }
 $('info').addEventListener('click',e=>{
  if(e.target.dataset.zone!==undefined)regionCard(provinces[+e.target.dataset.zone]);
- if(e.target.id==='resume'&&observer){player=selected;observer=false;globe.actions=Object.keys(categories);spent=true;repaint();refresh()}
+ if(e.target.id==='resume'&&observer)takeControl(selected);
 });
 function canClaim(a,b){
  return !a.gone&&!b.gone&&a.neighbors.has(b.id)&&!allies(a,b)&&!busyBorder(a)&&!busyBorder(b)&&b.regions.some(r=>adjacent(r,a)&&r.pop);
@@ -1876,6 +1894,11 @@ function validate(d){
  checkArchive(d,ok,nat,id);
  if(d.globe){
   const g=d.globe,pair=r=>id(r.a)&&id(r.b)&&r.a!==r.b;
+  if(g.watch){
+   const w=g.watch;
+   ok(d.observer&&id(w.id)&&nat(w.turn)&&w.turn<=d.turn);
+   if(w.turn===d.turn)validate({...d,observer:false,player:w.id,requests:w.requests,offers:w.offers,pendingSpy:w.spy,globe:{...g,watch:null,petitions:w.petitions,clock:w.clock}});
+  }
   if(g.warReport)ok(typeof g.warReport.text==='string'&&typeof g.warReport.detail==='string'&&typeof g.warReport.unread==='boolean');
   if(g.upkeep!==undefined)ok(g.upkeep&&typeof g.upkeep==='object'&&!Array.isArray(g.upkeep)&&Object.entries(g.upkeep).every(([i,o])=>id(+i)&&o&&typeof o==='object'&&Object.entries(o).every(([k,v])=>['Timber','Copper','Iron'].includes(k)&&nat(v)&&v<100)));
   if(g.actions!==undefined)ok(Array.isArray(g.actions)&&g.actions.every(k=>typeof k==='string'&&Object.hasOwn(categories,k))&&new Set(g.actions).size===g.actions.length);
@@ -2158,8 +2181,10 @@ function deliver(t,key,amount,kind){
  else t.imports[kind]=(t.imports[kind]||0)+amount;
 }
 function advance(){
+ const settling=me()&&venture(me())?.region;
  if(globe.clock&&!catching)globe.clock=Date.now();
  if(!me()&&!observer)return;
+ if(observer&&globe.watch){const {id,turn:since}=globe.watch;globe.watch={id,turn:since};globe.plan=[]}
  offers=[];
  computers();
  capture();const production=nations.map(forecast);pageAt(turn).production=active().map(t=>{const f=production[t.id];return [t.id,f.output,f.need,f.material,f.lux,t.regions.reduce((s,r)=>s+localOutput(r),0)]});
@@ -2192,6 +2217,7 @@ function advance(){
   if(r){offers.push(r);break}
  }
  refresh();
+ if(!catching&&me())highlightTurn(settling);
 }
 function refresh(){syncRegions();if(catching){record();capture();sealPage();return}update();select(selected);draw()}
 function update(){
@@ -2207,7 +2233,12 @@ function update(){
  record();if(me()||observer)capture();persist();$('nation').hidden=!me()&&!observer;
  $('turn').disabled=!me();$('turn').textContent='Turn '+turn+(me()?' · '+(Object.keys(categories).length-globe.actions.length)+' left ▾':'');
  if(me()){const v=laborState(me());$('turn').innerHTML+='<small style="display:block;font:12px system-ui">Workforce '+laborBadge(v)+'</small>'}
- $('observe').hidden=!!me()||observer;
+ $('observe').hidden=!!me()||observer; 
+ $('watchWorld').hidden=!me();
+ const home=observer&&nations[globe.watch?.id];
+ if(home&&!home.gone){$('observe').hidden=false;$('observe').textContent='Return to '+home.name}
+ else $('observe').textContent='Observe';
+ canvas.title=globe.projects.length?'Settlement countdown · Gold is yours, blue is another nation. Select a marker for details.':'';
  $('end').disabled=!me()&&!observer;
  $('end').textContent=pendingSpy?'End turn · Spy away':'End turn ›';
  $('warning').disabled=!me();
@@ -2216,7 +2247,28 @@ function update(){
  $('news').hidden=!worldNotice()&&!events.length&&!offers.length&&!requests.length;
  $('news').textContent=conflict?'At war · '+nations[conflict.a===player?conflict.b:conflict.a].name+' · T'+conflict.end:globe.petitions.length?'Pact request':me()&&affected(me())>=0?phenomena[affected(me())]:requests.length?'Embassy requests ('+requests.length+')':offers.length?'Trade offer':'Reports';
 }
-$('observe').onclick=()=>{observer=true;$('paths').value='Known';refresh()};
+function takeControl(id){
+ if(!observer||!nations[id]||nations[id].gone)return;
+ const w=globe.watch;
+ player=selected=id;observer=false;
+ if(w?.id===id&&w.turn===turn){
+  requests=w.requests;offers=w.offers;pendingSpy=w.spy;globe.petitions=w.petitions;
+  globe.clock=w.clock?Date.now():0;
+ }else{
+  globe.plan=[];globe.actions=Object.keys(categories);spent=true;
+ }
+ delete globe.watch;$('paths').value='Mine';repaint();refresh();
+}
+$('watchWorld').onclick=()=>{
+ if(!me()||!confirm('Observe the world? Return to '+me().name+' this turn to resume unchanged. Advancing as observer lets the computer run every nation, clears pending decisions, spy missions and study plans, and disables hourly play. After advancing or switching nations, actions resume next turn.'))return;
+ globe.watch={id:player,turn,requests,offers,spy:pendingSpy,petitions:globe.petitions,clock:globe.clock};
+ player=selected=-1;observer=true;requests=[];offers=[];pendingSpy=null;globe.petitions=[];globe.clock=0;
+ $('paths').value='Known';repaint();refresh();
+};
+$('observe').onclick=()=>{
+ if(observer)return takeControl(globe.watch?.id);
+ observer=true;$('paths').value='Known';refresh();
+};
 $('news').onclick=()=>{
  $('reports').innerHTML=worldNotice()+lastWar()+(requests.length?'<h3>Embassy requests</h3><p>Accepting gives the sender live intelligence about you and enables trade. They pay the cost. Your action stays available.</p>':'')+requests.map(i=>minister(nations[i])+'<p><b>'+nations[i].name+'</b> requests an embassy in '+me().name+'.</p><button data-allow="'+i+'">Accept</button> <button data-deny="'+i+'">Decline</button>').join('')+(offers.length?'<h3>Trade offers</h3>':'')+offers.map(r=>'<p>'+terms(r)+'</p><button data-negotiate="'+partner(r,player)+'">Review offer</button>').join('')+events.map(m=>'<p>'+escapeText(m)+'</p>').join('');
  $('journal').showModal();
@@ -2568,7 +2620,7 @@ $('info').onclick=e=>{
  if(id==='aid')showAid(nations[selected]);
  if(id==='build'&&me()===nations[selected])showConstruction(focusRegion);
  if(id==='profile')dashboard(nations[selected]);
- if(id==='lead'&&!observer&&!me()){player=selected;repaint();refresh();fit()}
+ if(id==='lead'&&!observer&&!me()){player=selected;repaint();refresh();fit();highlightTurn()}
  if(id==='spy')spy(nations[selected],$('missionFocus').value);
  if(id==='withdraw')closeMission(nations[selected]);
  if(id==='send'&&me()&&!used('Diplomacy')&&requestMission(me(),nations[selected])){useAction('Diplomacy');refresh()}
@@ -2608,7 +2660,7 @@ function routeLines(c,s,x,y){
  c.restore();
 }
 $('paths').onchange=draw;
-setInterval(()=>{if(paths.length&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches)draw()},100);
+setInterval(()=>{if((paths.length||globe?.projects?.length)&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches)draw()},100);
 function routeAt(x,y){
  ctx.save();ctx.lineWidth=12;
  const found=paths.find(p=>ctx.isPointInStroke(p.path,x,y));
@@ -2617,7 +2669,7 @@ function routeAt(x,y){
 function labels(c,s,x,y){
  drawRegions(c,s,x,y);routeLines(c,s,x,y);
  if(!political&&$('view').value==='Political')return;
- const boxes=[];
+ const boxes=globe.projects.map(p=>({a:x+provinces[p.region].x*s,b:y+provinces[p.region].y*s,w:17,size:23}));
  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
  for(const t of active().sort((a,b)=>b.area-a.area)){
   const px=t.x*s+x,py=t.y*s+y;
@@ -2648,9 +2700,22 @@ function labels(c,s,x,y){
   t.hit={a,b,w,size};
  }
 }
+function settlementMarkers(){
+ const pulse=matchMedia('(prefers-reduced-motion: reduce)').matches?0.5:(1+Math.sin(performance.now()/340))/2;
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 13px system-ui';
+ for(const p of globe.projects){
+  const r=provinces[p.region],x=ox+r.x*scale,y=oy+r.y*scale;
+  const color=p.nation===player?'#ffce43':'#88e3ff';
+  ctx.strokeStyle=color;ctx.lineWidth=3;ctx.globalAlpha=.9-.6*pulse;
+  ctx.beginPath();ctx.arc(x,y,14+6*pulse,0,Math.PI*2);ctx.stroke();
+  ctx.globalAlpha=1;ctx.fillStyle='#092437';ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle=color;ctx.fillText(p.end-turn,x,y);
+ }
+ ctx.restore();
+}
 function draw(){
  ctx.clearRect(0,0,canvas.width,canvas.height);
- ctx.drawImage(base,ox,oy,W*scale,H*scale);labels(ctx,scale,ox,oy);
+ ctx.drawImage(base,ox,oy,W*scale,H*scale);if(turnGlow&&player===turnGlow.player){ctx.save();ctx.globalAlpha=matchMedia("(prefers-reduced-motion: reduce)").matches?.48:.45+.35*Math.cos((performance.now()-turnGlow.start)*Math.PI/500);ctx.drawImage(turnGlow.mask,ox,oy,W*scale,H*scale);ctx.restore()}labels(ctx,scale,ox,oy);settlementMarkers();
 }
 function fit(){
  const box=canvas.parentElement;
@@ -2686,6 +2751,8 @@ canvas.onpointerup=e=>{
  if(!drag)return;
  const x=e.offsetX,y=e.offsetY;
  if(Math.hypot(x-drag[0],y-drag[1])<5){
+  const project=globe.projects.find(p=>{const r=provinces[p.region];return Math.hypot(x-ox-r.x*scale,y-oy-r.y*scale)<=14});
+  if(project){drag=null;regionCard(provinces[project.region]);return}
   const a=Math.floor((x-ox)/scale),b=Math.floor((y-oy)/scale);
   const hit=political&&active().find(({hit:h})=>h&&Math.abs(x-h.a)<h.w&&Math.abs(y-h.b)<h.size*.6);
   const route=!hit&&routeAt(x,y);
