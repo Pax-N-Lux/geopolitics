@@ -499,11 +499,11 @@ function finishLessons(){
 function autoStudy(t){
  const rng=randomSource(seed+'-learn-'+turn+'-'+t.id);
  if(t.training.active.length>=1+Number(t.traits.Curiosity>80)||t.training.started===turn)return false;
- const hungry=forecast(t).net<0;
- if(rng()>.08+t.traits.Curiosity*.003||forecast(t).remaining<10)return false;
+ const aim=council(t).aim,hungry=aim==='Food security';
+ if(rng()>.08+t.traits.Curiosity*.003||forecast(t).remaining<10||forecast(t).net-Math.ceil(forecast(t).output*.1)<0&&t.food<forecast(t).need*4)return false;
  const choices=Object.keys(subjects).filter(k=>!schoolRoom(t,k));
  function priority(k){
-  const urgent=hungry&&k==='Agriculture';
+  const urgent=hungry&&['Agriculture','Irrigation','Fishing'].includes(k)||k===({Research:'Education',Recovery:'Engineering',Security:'Engineering',Commerce:'Commerce','Public services':'Medicine','Self-reliance':'Agriculture'})[aim];
   const useful=k==='Fishing'?t.staple==='Fish':k==='Irrigation'?['Grain','Rice'].includes(t.staple):k==='Metallurgy'?t.good!=='Timber':true;
   return !useful?-1:(urgent?6:0)+Number(t.exposure.includes(k))*.3+Number(!level(t,k))+rng()-.4*level(t,k);
  }
@@ -977,7 +977,7 @@ function international(t,contacts,expanded){
   const b=contacts.find(o=>o!==me()&&federalReady(t,o)&&!globe.pacts.some(p=>p.federal&&pairMatch(p,t,o))&&[t,o].every(v=>federalWilling(v,mutualTrust(t,o))));
   if(b){federationChange(globe.pacts.find(p=>pairMatch(p,t,b)),true);return true}
  }
- if(roll('policy',turn,t.id)<.045){
+ if(roll('policy',turn,t.id)<(['Security','Recovery'].includes(council(t).aim)?.14:.045)){
   const b=contacts.find(o=>!allies(t,o)&&trust(t,o.id)>=50&&trust(o,t.id)>=50&&!contested(t,o));
   if(b===me()&&b){
    if(!globe.petitions.includes(t.id)&&globe.petitions.length<3){globe.petitions.push(t.id);log(t.name+' proposes an alliance. Select '+t.name+' → Relations.');return true}
@@ -1115,7 +1115,7 @@ function independentState(r,id){
 function independence(a,r){
  if(r.owner!==a.id||a.regions.length<2||!r.pop||r.pop>=a.pop)return;
  const previous=nations.find(o=>o.gone&&o.birth===r.id);
- const b=independentState(r,previous?.id??nations.length);
+ const b=independentState(r,previous?.id??nations.length);if(globe.councils)delete globe.councils[b.id];
  nations[b.id]=b;
  moveRegion(r,a,b,75);b.change=0;
  endTransfer([a,b],r.name+' declared independence as '+b.name+'.');
@@ -1287,11 +1287,11 @@ function completeProjects(){
  if(changed)borders();
 }
 function aiFrontier(t){
- if(venture(t)||t.traits.Ambition<12||forecast(t).net<0||roll('expand',turn,t.id)>.025+.0018*t.traits.Ambition)return false;
+ if(['Recovery','Food security'].includes(council(t).aim)||venture(t)||t.traits.Ambition<12||forecast(t).net<0||roll('expand',turn,t.id)>.025+(council(t).aim==='Expansion'?.06:0)+.0018*t.traits.Ambition)return false;
  const options=provinces.filter(r=>r.owner===-2&&!reserved(r)&&accessTo(t,r));
  const score=r=>r.quality+Number(!t.coast&&r.coast)*3+Number(!t.regions.some(o=>o.res===r.res))*2+Number(adjacent(r,t))+roll('rank',r.id,t.id);
  const r=options.sort((a,b)=>score(b)-score(a))[0];
- return !!r&&t.food>=settlementTerms(t,r).food+forecast(t).need&&settleFrontier(t,r);
+ return !!r&&t.food>=settlementTerms(t,r).food+forecast(t).need*(2+Math.floor(t.traits.Caution/25))&&settleFrontier(t,r);
 }
 function nearbyList(t){
  if(t!==me())return '';
@@ -1304,7 +1304,14 @@ function autoTerritory(a,partners){
  if(aiFrontier(a))return true;
  if(turn<15||roll('annex',turn,a.id)>.022)return false;
  const b=partners.find(t=>t!==me()&&!busyBorder(t)&&allies(a,t)&&Math.min(trust(t,a.id),trust(a,t.id))>=75&&t.regions.length<a.regions.length);
- if(b&&b.regions.length<=2){inviteUnion(a,b);return true}
+ if(b&&b.regions.length<=2){
+  // The absorbed nation's food imports disappear. Forecast the merged workforce and land.
+  const regions=[...a.regions,...b.regions.map(r=>({...r,cohesion:72}))];
+  const merged={...a,pop:a.pop+b.pop,area:a.area+b.area,regions,food:a.food+b.food};
+  const f=forecast(merged);
+  if(f.output<f.need){note(a.name+' deferred unification with '+b.name+' to avoid a domestic food deficit of '+(f.need-f.output)+' per turn.',[a.id,b.id],'Strategy');return false}
+  inviteUnion(a,b);return true;
+ }
  return false;
 }
 function landPrice(r){return 40*r.quality+Math.ceil(r.area/150)}
@@ -1447,15 +1454,25 @@ function finishBuildings(){
 }
 function autoBuild(t){
  if(roll('construction',turn,t.id)>.16||forecast(t).remaining<3)return false;
- const order=forecast(t).net<0?['mill','water','workshop','hall','school','theater']:['workshop','water','mill','hall','school','theater'];
- const sites=t.regions.filter(r=>r.pop&&!site(r)?.job).sort((x,y)=>y.pop-x.pop);
- for(const k of order){
-  if(k==='school'&&schools(t)>=3)continue;
-  for(const r of sites)if(startBuild(t,r,k))return true;
+ const aim=council(t).aim,[,,happy,health]=values(t),p=t.traits;
+ const candidates=[];
+ for(const r of t.regions){
+  if(!r.pop||site(r)?.job||crew(r)>workforce(t))continue;
+  const scores={
+   mill:aim==='Food security'?150:aim==='Self-reliance'||p.Caution>55?70:0,
+   water:health<96?100-health/2:aim==='Public services'?55:0,
+   workshop:aim==='Commerce'||aim==='Expansion'?95:r.quality>=3?65:0,
+   hall:r.cohesion<80?105:aim==='Recovery'||aim==='Security'?65:0,
+   school:schools(t)+t.regions.filter(v=>site(v)?.job?.k==='school').length>=3?0:aim==='Research'?110:p.Curiosity,
+   theater:happy<95?95:aim==='Public services'||p.Sociability>70?60:0
+  };
+  for(const [k,v] of Object.entries(scores))if(v>=45&&!built(r,k))candidates.push({r,k,rank:v+20*r.pop/t.pop});
  }
- if(sites.length&&!t.regions.some(r=>site(r)?.plan)){
-  const r=sites[0],k=order.find(key=>!built(r,key)&&!(key==='school'&&schools(t)>=3));
-  if(k)(globe.sites[r.id]??={built:[]}).plan=k;
+ candidates.sort((x,y)=>y.rank-x.rank);
+ for(const r of t.regions)if(site(r)?.plan)delete site(r).plan;
+ for(const {r,k} of candidates){
+  if(startBuild(t,r,k))return true;
+  if(r===candidates[0].r&&k===candidates[0].k)(globe.sites[r.id]??={built:[]}).plan=k;
  }
  return false;
 }
@@ -1522,7 +1539,8 @@ function claim(a,b,r=b.regions.find(v=>adjacent(v,a)&&v.pop)){
 }
 function autoClaim(t){
  if(t.traits.Aggression<60||roll('claim',turn,t.id)>.021)return false;
- const b=[...t.neighbors].map(i=>nations[i]).find(o=>trust(t,o.id)<=50&&canClaim(t,o));
+ if(['Recovery','Food security'].includes(council(t).aim))return false;
+ const b=[...t.neighbors].map(i=>nations[i]).find(o=>trust(t,o.id)<=50&&canClaim(t,o)&&willingToFight(t,o));
  return !!b&&claim(t,b);
 }
 function disputePanel(a,b){
@@ -1598,6 +1616,8 @@ function resolveClaims(){
   if(result>.59&&acquire(target,b,a,'conquest'))text=a.name+' won and took '+target.name+' from '+b.name+'.';
   else if(result<.32&&acquire(counter,a,b,'conquest'))text=b.name+' defended '+target.name+' and took '+counter.name+' from '+a.name+'.';
   else{solidarity(a,b,'War ended without a border change.',0);text=a.name+' and '+b.name+' ended the war without a border change.'}
+  if(target.owner===a.id)setback(b,a);
+  else if(counter.owner===b.id)setback(a,b);
   const transfer=pageAt(turn).events.find(e=>e.msg.endsWith(' by conquest.')&&e.ids.includes(a.id)&&e.ids.includes(b.id));
   if(transfer)transfer.msg=text;
   note(text,[a.id,b.id],'War',detail+' '+audit);if(personal)recordWar(text,detail);
@@ -1688,6 +1708,7 @@ function capture(){
  p.leader=player;p.actions=globe.actions.slice();
  p.regional=provinces.map(r=>[r.pop,r.cohesion]);
  p.routes=routes.map(r=>[r.a,r.b,item(nations[r.a],r.g),r.q,item(nations[r.b],r.h),r.p,r.left]);
+ p.strategies=active().filter(t=>t!==me()&&globe.councils?.[t.id]?.aim).map(t=>[t.id,council(t).aim,council(t).since]);
  p.studies=active().flatMap(t=>t.training.active.map(c=>[t.id,c.k,c.done,c.rate,c.teacher]));
  p.reserves=active().map(t=>[t.id,t.staple,t.good,t.luxury,{...t.imports}]);
  p.ministers=active().map(t=>[t.id,nameOf(t)]);
@@ -1818,7 +1839,7 @@ function bookDownload(contents,ext){
  a.href=URL.createObjectURL(new Blob([contents],{type:ext==='txt'?'text/plain;charset=utf-8':'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 $('readBook').onclick=()=>bookDownload(['Geopolitics · '+seed+' · Turn '+turn,$('bookNote').textContent,'',...matches().map(e=>'T'+e.n+'  '+e.kind+(e.recovered?' [Recovered]':'')+'  '+e.ids.map(i=>nations[i].name).join(' / ')+'  '+e.msg+(e.detail?'\n    '+e.detail:''))].join('\n'),'txt');
-$('dataBook').onclick=()=>bookDownload(JSON.stringify({game:'Geopolitics',seed,config,opening:globe.founding?'One homeland':'Established',turn,nations:nations.map(t=>({id:t.id,name:t.name,traits:t.traits,native:t.native})),regions:provinces.map(r=>({id:r.id,name:r.name,deposit:r.res,quality:r.quality,area:r.area})),columns:{upkeep:['Nation','Operating staff','Producing','Upkeep in tenths per 10 turns'],reserves:['Nation','Staple','Material','Luxury','Imports'],ministers:['Nation','Name'],federations:["Nation","Partner"],pacts:['Nation','Partner','End'],projects:['Nation','Region','Settlers','End'],production:['Nation','Food produced','Food needed','Material output','Luxury output','Regional output'],stats:bookFields,owners:'Nation ID by region, -2 unoccupied',regional:['Population','Cohesion'],routes:['Sender','Partner','Sent','Quantity','Received','Quantity','Turns remaining'],studies:['Nation','Subject','Progress','Rate','Teacher'],ties:['Embassy','Host','Trust','Reverse trust']},...opened}),'json');
+$('dataBook').onclick=()=>bookDownload(JSON.stringify({game:'Geopolitics',seed,config,opening:globe.founding?'One homeland':'Established',turn,nations:nations.map(t=>({id:t.id,name:t.name,traits:t.traits,native:t.native})),regions:provinces.map(r=>({id:r.id,name:r.name,deposit:r.res,quality:r.quality,area:r.area})),columns:{strategies:['Nation','Strategy','Since'],upkeep:['Nation','Operating staff','Producing','Upkeep in tenths per 10 turns'],reserves:['Nation','Staple','Material','Luxury','Imports'],ministers:['Nation','Name'],federations:["Nation","Partner"],pacts:['Nation','Partner','End'],projects:['Nation','Region','Settlers','End'],production:['Nation','Food produced','Food needed','Material output','Luxury output','Regional output'],stats:bookFields,owners:'Nation ID by region, -2 unoccupied',regional:['Population','Cohesion'],routes:['Sender','Partner','Sent','Quantity','Received','Quantity','Turns remaining'],studies:['Nation','Subject','Progress','Rate','Teacher'],ties:['Embassy','Host','Trust','Reverse trust']},...opened}),'json');
 $('openBook').onclick=async()=>{
  if(!me()&&!observer)return;
  opened=await wholeArchive();offset=0;
@@ -2000,6 +2021,7 @@ function validate(d){
   ok(nat(g.next)&&nat(g.generation)&&nat(g.retire)&&Array.isArray(g.changes)&&g.changes.length<=N&&g.changes.every(([k,i])=>nat(k)&&k<N&&id(i)));
   ok(g.current===null||(nat(g.current.type)&&g.current.type<6&&nat(g.current.end)&&Array.isArray(g.current.ids)&&g.current.ids.every(id)));
   ok(Array.isArray(g.moves)&&g.moves.every(r=>pair(r)&&nat(r.count))&&Array.isArray(g.petitions)&&g.petitions.every(i=>id(i)&&i!==d.player));
+  if(g.councils!==undefined)ok(g.councils&&typeof g.councils==='object'&&Object.entries(g.councils).every(([i,c])=>id(+i)&&c&&(c.aim===''||aims.includes(c.aim))&&nat(c.since)&&(c.spy===undefined||id(c.spy))&&nat(c.scarcity)&&c.losses&&Object.entries(c.losses).every(([k,m])=>id(+k)&&nat(m.until)&&nat(m.count))));
   for(const rs of [g.claims,g.pacts])ok(Array.isArray(rs)&&rs.every(r=>pair(r)&&nat(r.end)));
   ok(g.pacts.every(p=>p.federal===undefined||p.federal===true));
   for(const t of d.states){
@@ -2232,22 +2254,148 @@ function showAid(b){
   useAction('Aid');refresh();$('reachBody').innerHTML='<h2>Aid delivered</h2><p>'+escapeText(a.memory[0][1])+'</p><p>World reputation '+a.rep+' · Trust in '+b.name+' '+trust(a,b.id)+'</p>';
  };
 }
+// Decisions are per nation. Only changes of direction go into the chronicle.
+const aims=['Food security','Recovery','Research','Commerce','Expansion','Public services','Security','Self-reliance'];
+function council(t){
+ const all=globe.councils??={};
+ return all[t.id]??={aim:'',since:0,losses:{},scarcity:0};
+}
+function warMemory(t,o){
+ const m=council(t).losses[o.id];
+ return m&&turn<m.until?m:null;
+}
+function setback(t,o){
+ const c=council(t),count=Math.min(4,(c.losses[o.id]?.count||0)+1);
+ const until=turn+10+count*6+Math.floor((t.traits.Caution+100-t.traits.Aggression)/5);
+ c.losses[o.id]={until,count};
+ if(t!==me())note(t.name+' will avoid initiating war with '+o.name+' until T'+until+'.',[t.id,o.id],'Strategy','Recent defeat, caution and aggression.');
+}
+function outlook(t){
+ const f=forecast(t),c=council(t),p=t.traits;
+ const horizon=5+Math.round(.09*p.Caution);
+ const buffer=3+Math.round(.1*p.Caution)+(turn<c.scarcity?4:0);
+ // Replace the current balance with domestic production as contracts expire.
+ let reserve=t.food+horizon*(f.output-f.need);
+ for(const r of routes)if(involves(r,t.id)&&affected(nations[r.a])!==3&&affected(nations[r.b])!==3)
+  reserve+=Math.min(horizon,r.left)*(r.a===t.id?1:-1)*((r.h==='food'?r.p:0)-(r.g==='food'?r.q:0));
+ const growth=Math.max(0,Math.min(.01,t.change/t.pop));
+ reserve-=Math.ceil(f.need*growth*horizon*(horizon+1)/4);
+ const gap=Math.max(0,Math.ceil((buffer*f.need-reserve)/horizon));
+ return {...f,buffer,horizon,reserve,gap};
+}
+function review(t){
+ const c=council(t),p=t.traits;
+ let f=outlook(t);
+ if(f.net<0&&t.food<3*f.need)c.scarcity=turn+25;
+ const old=t.focus;
+ if((f.gap&&f.net<0)||f.remaining<10+p.Caution/3)t.focus=true;
+ else if(t.focus&&f.output*.8>=f.need*1.06&&t.food>f.need*f.buffer)t.focus=false;
+ if(t.focus!==old){f=outlook(t);remember(t,t.focus?'Shifted workers toward food production.':'Food reserves recovered. Restored normal production.')}
+ const [,,happy,health,security]=values(t);
+ const scores=[
+ ['Research',p.Curiosity,'curiosity and access to instruction'],
+ ['Commerce',(p.Materialism+p.Sociability)/2+(t.regions.some(r=>site(r)?.plan)?25:0),'trade opportunities and material needs'],
+ ['Expansion',p.Ambition,'available land and ambition'],
+ ['Public services',p.Generosity*.65+2*(100-Math.min(happy,health)),'health and happiness'],
+ ['Security',p.Caution*.55+(100-security),'security and caution'],
+ ['Self-reliance',100-p.Sociability,'preference for domestic production']
+ ];
+ if(!provinces.some(r=>r.owner===-2&&!reserved(r)&&accessTo(t,r)))scores[2][1]=-1;
+ const urgent=f.net<0||f.gap>0||t.focus;
+ let [aim,,why]=scores.sort((a,b)=>b[1]-a[1])[0];
+ if(urgent){aim='Food security';why='food balance '+f.net+' per turn, projected reserves '+fmt(Math.round(f.reserve))+' in '+f.horizon+' turns, target '+fmt(f.need*f.buffer)}
+ else if(Object.values(c.losses).some(m=>m.until>turn)){aim='Recovery';why='recent military losses'}
+ else if(busyBorder(t)){aim='Security';why='active territorial dispute'}
+ if(!urgent&&turn-c.since<6&&c.aim&&aim!=='Recovery')return f;
+ if(aim!==c.aim){
+  c.aim=aim;c.since=turn;
+  note(t.name+' chose '+aim.toLowerCase()+' because of '+why+'.',[t.id],'Strategy');
+ }
+ return f;
+}
+function strategyTrade(t,contacts,f){
+ const willing=contacts.filter(b=>b!==me()&&!paired(t.id,b.id)&&!contested(t,b)&&affected(b)!==3);
+ if(!willing.length||affected(t)===3)return;
+ const need=Math.max(0,-f.net,Math.min(f.gap,Math.ceil(f.need*.25)));
+ if(need){
+  const offers=willing.map(b=>{
+   const output=Math.max(0,spare(b,'food'));
+   return {b,qty:Math.min(output,Math.floor(forecast(b).net*.8),need)};
+  }).sort((x,y)=>y.qty-x.qty);
+  const offer=offers[0];
+  if(offer.qty>0){
+   const stock=tradeStock(t).filter(x=>!x.food&&x.limit&&projectGap(t,x.name)<0)
+    .sort((x,y)=>y.limit*worth(y.key)-x.limit*worth(x.key))[0];
+   if(stock){
+    const p=Math.min(999,offer.qty,stock.limit*worth(stock.key));
+    return openDeal({a:t.id,b:offer.b.id,g:stock.key,h:'food',q:Math.ceil(p/worth(stock.key)),p,left:10});
+   }
+  }
+  return;
+ }
+ const aim=council(t).aim;
+ if(aim==='Self-reliance'||(turn+t.id)%(aim==='Commerce'?3:7))return;
+ // Barter surplus inventory for planned construction and missing amenities.
+ const wants=(a,name)=>projectGap(a,name)>0||(['Salt','Wine','Honey'].includes(name)&&stored(a,supplyKey(a,name))<5&&values(a)[2]<100);
+ const surplus=a=>tradeStock(a).filter(x=>!x.food&&x.limit&&projectGap(a,x.name)<=-10);
+ const ours=surplus(t);
+ for(const b of willing){
+  if(forecast(b).net<0)continue;
+  const theirs=surplus(b);
+  for(const y of theirs)if(wants(t,y.name)){
+   const x=ours.find(v=>v.name!==y.name&&wants(b,v.name));
+   if(!x)continue;
+   const q=worth(x.key)===worth(y.key)?1:worth(y.key),p=q*worth(x.key)/worth(y.key);
+   if(q<=x.limit&&p<=y.limit&&-projectGap(t,x.name)>=10*q&&-projectGap(b,y.name)>=10*p)
+    return openDeal({a:t.id,b:b.id,g:x.key,q,h:y.key,p,left:10});
+  }
+ }
+}
+function scoutBorder(t){
+ if(t.traits.Aggression<60||busyBorder(t)||roll('scout',turn,t.id)>.045)return;
+ const b=[...t.neighbors].map(i=>nations[i]).find(o=>!t.missions.has(o.id)&&!warMemory(t,o)&&trust(t,o.id)<=50&&canClaim(t,o)&&turn-(t.intel[o.id]?.attempt??-30)>25);
+ if(!b)return;
+ council(t).spy=b.id;
+ note(t.name+' sent a spy to assess '+b.name+' before a potential border dispute.',[t.id,b.id],'Espionage');
+}
+function resolveScouts(){
+ for(const a of active()){
+  const c=globe.councils?.[a.id];
+  if(c?.spy==null)continue;
+  const b=nations[c.spy];delete c.spy;
+  if(!b||b.gone)continue;
+  const caught=roll('spy',turn-1,a.id,b.id)<.1,old=a.intel[b.id];
+  if(caught){
+   a.rep=percent(a.rep-5);b.trust[a.id]=percent(trust(b,a.id)-15);
+   exchange(a,b,b.name+' caught a spy from '+a.name+'.',-4);
+   remember(b,'Caught a spy from '+a.name+'. Trust fell.');
+   if(me()===b)log('Caught a spy from '+a.name+'.');
+  }
+  const results=caught?[]:gather(b,'Strategic',turn,a);
+  a.intel[b.id]={attempt:turn,caught,focus:'Strategic',date:caught?old?.date||0:turn,lines:old?.lines||[],findings:[...results,...(old?.findings||[])].slice(0,16)};
+  note(a.name+' intelligence mission in '+b.name+(caught?' failed.':' returned.'),[a.id,b.id],'Espionage',caught?'Reputation −5, trust −15.':results.map(row=>row[3]).join(' '));
+ }
+}
+function willingToFight(t,o){
+ if(warMemory(t,o)||council(t).spy===o.id)return false;
+ const report=t.intel[o.id]?.findings?.find(row=>row[2]==='Security'&&turn-row[0]<=25);
+ const defense=t.missions.has(o.id)?values(o)[4]:report?(/high/.test(report[3])?90:/moderate/.test(report[3])?55:25):65;
+ return values(t)[4]+t.traits.Aggression/5>=defense;
+}
 function computers(){
  for(const t of active()){
   if(t.gone||t.id===player)continue;
-  const needy=forecast(t).net<0;
-  if(needy&&!t.focus&&forecast(t).remaining<=3+Math.floor(t.traits.Caution/10)){t.focus=true;remember(t,'Prioritized food production.')}
+  const outlookNow=review(t);
+
   const preference=o=>{
    const confidence=trust(t,o.id)-50;
    const weight=confidence<0?1-t.traits.Forgiveness/120:1+t.traits.Loyalty/100;
    return confidence*weight+o.rep*.1;
   };
   const contacts=active().filter(b=>b!==t&&connected(t,b)).sort((a,b)=>preference(b)-preference(a));
-  if(needy){
-   const deal=contacts.filter(b=>b.id!==player&&!paired(t.id,b.id)).map(b=>barterOffer(t,b)).find(Boolean);
-   if(deal)openDeal(deal);
-  }
-  relief(t);
+  strategyTrade(t,contacts,outlookNow);
+
+  relief(t);scoutBorder(t);
   const expanded=autoTerritory(t,contacts);
   for(let i=contacts.length-1;i>=0;i--)if(contacts[i].gone)contacts.splice(i,1);
   autoBuild(t);autoFestival(t,contacts);autoStudy(t);
@@ -2294,7 +2442,7 @@ function advance(){
   t.change=Math.max(1-t.pop,Math.round(t.pop*growth));t.pop+=t.change;
  }
  maintain();turn++;spent=false;globe.actions=[];finishBuildings();completeProjects();weather();migration();syncRegions();diplomacyTurn();regionalTurn();finishLessons();artTurn();tourism();
- if(pendingSpy)resolveSpy();
+ resolveScouts();if(pendingSpy)resolveSpy();
  if(me())for(const b of active()){
   if(b===me()||!connected(me(),b)||paired(player,b.id))continue;
   const r=barterOffer(me(),b)||barterOffer(b,me());
@@ -2635,8 +2783,8 @@ function propose(t){
  openDeal(r);offers=offers.filter(o=>!involves(o,t.id));useAction('Trade');refresh();$('tradeBody').innerHTML=shipmentSummary(r,'Trade agreed');
 }
 const focuses=['General','Economic','Social','Diplomatic','Strategic'];
-function gather(t,focus,round){
- const rng=randomSource(JSON.stringify([seed,'findings',round,player,t.id,focus]));
+function gather(t,focus,round,agent=me()){
+ const rng=randomSource(JSON.stringify([seed,'findings',round,agent.id,t.id,focus]));
  const pick=list=>list[Math.floor(rng()*list.length)];
  const band=v=>v<40?'low':v<70?'moderate':'high';
  const v=values(t),f=forecast(t),links=routes.filter(r=>involves(r,t.id));
@@ -2650,7 +2798,7 @@ function gather(t,focus,round){
   ['Social','Happiness','Happiness appears '+band(v[2])+'.'],
   ['Social','Population trend',t.change>0?'Growing.':t.change<0?'Declining.':'Stable.'],
   ['Diplomatic','Reputation','International standing appears '+band(t.rep)+'.'],
-  ['Diplomatic','Trust','Trust in '+me().name+' appears '+band(trust(t,player))+'.'],
+  ['Diplomatic','Trust','Trust in '+agent.name+' appears '+band(trust(t,agent.id))+'.'],
   ['Diplomatic','Trade partner',links.length?'Trading with '+nations[partner(pick(links),t.id)].name+'.':'No active route observed.'],
   ['Diplomatic','Embassies',t.missions.size?'Has a mission in '+nations[pick([...t.missions])].name+'.':'No foreign missions observed.'],
   ['Strategic','Security','Security appears '+band(v[4])+'.'],
@@ -2727,7 +2875,7 @@ function detail(t){
  const status=f.net<0?(f.remaining?f.remaining+' full turns of cover':'Food shortage next turn'):f.net?'Surplus':'Balanced';
  const row=(name,value)=>'<div class="pair"><span>'+name+'</span><strong>'+value+'</strong></div>';
  return '<button id="close" aria-label="Close">×</button><h2>'+t.name+'</h2>'+
- (observer?'<button id="resume">Lead '+t.name+'</button>':'')+minister(t)+bulletin(t)+buildButton(t)+regionList(t)+nearbyList(t)+outreach(t)+movementPanel(t)+tiesPanel(t)+'<button id="profile">National dashboard</button> '+
+ (observer?'<button id="resume">Lead '+t.name+'</button>':'')+(observer&&globe.councils?.[t.id]?.aim?'<p>Strategy · <b>'+escapeText(council(t).aim)+'</b> since T'+council(t).since+'</p>':'')+minister(t)+bulletin(t)+buildButton(t)+regionList(t)+nearbyList(t)+outreach(t)+movementPanel(t)+tiesPanel(t)+'<button id="profile">National dashboard</button> '+
  (me()&&player!==t.id?'<b class="mission">'+me().name+' → '+t.name+' · Your embassy</b>'+(t.missions.has(player)?'<small>They also have an embassy in your nation.</small>':'<small>They have no embassy in your nation.</small>')+'<div class="pair"><span>'+fmt(staffPerMission(me()))+' staff</span><button id="withdraw">Close embassy</button></div>'+tradeButton(t)+'<hr>':'')+
  [t.coast?'Coastal':'Landlocked',t.river&&'River',t.lake&&'Lake',t.delta&&'Delta',(100*t.area/land.length).toFixed(1)+'% of land'].filter(Boolean).join(' · ')+
  row('Population',fmt(t.pop)+' ('+(t.change>0?'+':'')+fmt(t.change)+')')+
