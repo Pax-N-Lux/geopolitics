@@ -1,18 +1,43 @@
 # Geopolitics
 
-[Design philosophy — the four elements of a nation](DESIGN.md)
+Geopolitics is an open-ended browser simulation of international relations. Lead a fictional nation or watch a world develop on its own. There is no score, winner or final turn. Nations can disappear while the simulation continues.
 
-## National identity and memory · Phase 4
+[Play on GitHub Pages](https://dpharris-llu.github.io/geopolitics/) · [Design principles](DESIGN.md) · [Developer handoff](HANDOFF.md) · [Deployment and backups](DEPLOYMENT.md) · [Roadmap](ROADMAP.md)
+
+## Run locally
+
+Open `index.html` directly for a quick trial. For predictable browser storage, run the following from the repository root and open http://127.0.0.1:8000/ in a current desktop browser.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+The HTML contains the game, styles and artwork. No build, package installation, API key or server process is required for gameplay. Keep the same browser profile, hostname and port to see the same local saves.
+
+## First session
+
+1. Select a nation and choose **Lead**, or choose **Observe** to let every nation act. Pause Observer mode before exploring the timeline.
+2. Click the turn number to inspect your workforce and eight independent actions. You may initiate one each in Learning, Construction, Territory, Diplomacy, Trade, Aid, Culture and Espionage. End the turn whenever ready.
+3. Try settling a frontier. Pulsing markers show remaining turns. Gold marks your own project. Blue marks another nation’s project. Review food projections before committing more workers.
+4. Use **World → World chronicle** for history and analysis. Use **World → Saved worlds → Export current world** for a playable backup. A chronicle export cannot restore a game.
+
+**Observer mode** advances roughly once a second while visible, with pause and single-step controls. Enter from World during play. Returning to the same nation before any advance restores pending decisions. Advancing hands control to the computer, clears pending decisions and queued studies, and disables hourly play. After advancing or switching nations, new actions unlock next turn.
+
+## Construction and workforce
+
+Building normally takes five turns, or four with Engineering, and ties up 5% of local residents. The six designs are Food storehouse, Workshop, Waterworks, Town hall, School and Theater. Construction draws on national supplies after trade commitments. Planning and changing operating policies are free. Full and reduced operation require staff and automatic upkeep. Mothballing preserves condition with minimal upkeep and suspends benefits. Abandonment removes upkeep and degrades condition. Production falls as more people serve elsewhere. Everyone still needs food.
+
+## National identity and memory
 
 Choose a nation, then open **Dashboard** for separate measures of population, wealth, happiness, health, security, reputation and knowledge. Each chart uses its own scale and shows up to 100 turns. National memory retains 60 recent events. Trust varies by partner. Embassies reveal economic indicators, while personality and private memories remain restricted to the nation's player and observers.
 
 Seeded personality differences influence food precautions, establishing contacts, partner preference and trade terms. Aggression influences border claims. Knowledge combines initial proficiency and all points earned through study. No composite score or win condition.
 
-**Worlds** lists local saves and supports JSON export and import. Choosing a nation or observing starts an autosave. Reloading resumes the last active world. Generating another map leaves previous saves available. Use export for backups and transfers. Files contain the entire world including private information. Time advances only with End turn.
+Choosing a nation or observing starts an autosave. Reloading resumes the last active world. Generating another map leaves previous saves available. Export each world separately before changing site or browser. Save files include private information about all nations.
 
 ## Getting started
 
-Download [the project ZIP](https://github.com/dpharris-llu/geopolitics/archive/refs/heads/main.zip), extract it and open index.html in a modern browser. No server, installation or internet connection required.
+Download [the project ZIP](https://github.com/dpharris-llu/geopolitics/archive/refs/heads/main.zip) and extract it, or clone the repository. See the local instructions above.
 
 Choose **Generate new world** for a fresh seed. Use **World settings** and Apply settings to reproduce a world with the same seed, geography, nation count, land cover and size variation. Random geography is also seed dependent.
 
@@ -26,21 +51,21 @@ Blue lines trace accumulated runoff across the drainage surface. Depressions fil
 
 ## Diplomacy
 
-Select a nation and choose Lead. Foreign statistics stay hidden until you send an embassy. An embassy or agreed outgoing trade uses your diplomatic action for the turn. Finish the turn to refresh it. Incoming offers expire at turn end. AI nations explore contacts and seek food deals. Click a route for its terms. Known routes shows links between visible partners. Supply failure ends an agreement. Imported staples join the food pool. Other imports are tracked separately.
+Select a nation and choose Lead. Foreign statistics stay hidden until you send an embassy. An embassy request uses Diplomacy. An agreed outgoing trade uses Trade. Incoming offers expire at turn end. AI nations explore contacts and seek food, construction materials and amenities. Click a route for its terms. Known routes shows links between visible partners. Supply failure ends an agreement. Imported staples join the food pool. Other imports are tracked separately.
 
 ## Economy
 
-[Open Geopolitics](https://dpharris-llu.github.io/geopolitics/). Each nation starts with one staple, one strategic good, one delicacy and two talents. Around a quarter produce too little food and have 6–10 turns of cover. Choose Food in the map menu or click the deficit warning. One unit feeds 1,000 people per turn, rounded up. Prioritize food increases staple production by 25% at half the other output until switched off. Food priority is adjustable only in your own nation.
+Each nation starts with a staple, a strategic good, a luxury and native talents. Choose Food in the map menu or click the deficit warning. One unit feeds 1,000 people per turn, rounded up. Prioritize food increases staple production by 25% at half the other output until switched off. Food priority is adjustable only in your own nation.
 
-End turn adds production, consumes food and adjusts population. A short harvest draws on reserves before population declines. Surplus production supports growth. Agriculture, Medicine and Engineering affect yields, growth and material output respectively. Other talents and nonfood stockpiles are groundwork for later gameplay. Generating a world starts a new simulation. PNG export saves only the map.
+End turn adds production, consumes food and adjusts population. A short harvest draws on reserves before population declines. Surplus production supports growth. Agriculture, Medicine and Engineering affect yields, growth and material output respectively. Materials and luxuries support construction, upkeep, trade and well-being. Generating a world starts a new simulation. PNG export saves only the map.
 
 ## Trade needs
 
-Open Trade needs to review known partners by food balance, or select Needs on the map. Suggested trades prioritize covering food deficits, then diversifying stores. Review the named senders and adjust quantities before submitting. Imported materials and luxuries can be traded again. Imported staples join the common food reserve. Shipment limits assume current production and demand throughout the agreement. Changing conditions can still cause supply failures.
+Open Trade needs to review known partners by what each can supply the other, or select Needs on the map. Suggested trades consider food deficits, construction plans and differences in supply. Review the named senders and adjust quantities before submitting. Imported materials and luxuries can be traded again. Imported staples join the common food reserve. Shipment limits assume current production and demand throughout the agreement. Changing conditions can still cause supply failures.
 
 ## Espionage
 
-Choose Spy on a foreign nation without your embassy. Dispatch uses the current action. The mission persists through saves. At the start of the next turn the target panel opens with a dated report or capture notice. Findings reflect conditions on the return turn. Choose General for a broad search, or favor Economic, Social, Diplomatic or Strategic intelligence. A successful mission yields 2–4 distinct clues. The focus biases selection without guaranteeing any specific discovery. Revisit the nation for the latest dated observation on each topic. Previously saved full reports remain available as earlier reports. A failed mission (10% risk) preserves any previous report, reduces reputation by 5 and reduces the host's trust in you by 15, floored at zero. The outcome is fixed for that world, turn and pair of nations. Your own embassy unlocks live figures. Either nation’s embassy enables trade.
+Choose Spy on a foreign nation without your embassy. Dispatch uses Espionage. The mission persists through saves. At the start of the next turn the target panel opens with a dated report or capture notice. Findings reflect conditions on the return turn. Choose General for a broad search, or favor Economic, Social, Diplomatic or Strategic intelligence. A successful mission yields 2–4 distinct clues. The focus biases selection without guaranteeing any specific discovery. Revisit the nation for the latest dated observation on each topic. Previously saved full reports remain available as earlier reports. A failed mission (10% risk) preserves any previous report, reduces reputation by 5 and reduces the host's trust in you by 15, floored at zero. The outcome is fixed for that world, turn and pair of nations. Your own embassy unlocks live figures. Either nation’s embassy enables trade.
 
 ## Independent embassies
 
@@ -58,31 +83,31 @@ After opening, each embassy abroad assigns 0.1% of the sender’s current popula
 
 Select a host and choose Close embassy at any time without spending an action. This returns staff to production immediately and ends live intelligence. The opening cost stays spent. Closing the last embassy between two countries ends their routes and outstanding trade offers. Existing saves use the same staffing rules.
 
-## 5A · Arts and heritage
+## Arts and heritage
 
 Open Culture after choosing a nation. Music, Painting, Sculpture, Dance, Literature and Architecture raise the happiness ceiling from 70% to 85%, 95% and 100% at one, two and three disciplines. Original works stay with their creator forever. A gallery holds up to 24 original works. Nations occasionally create new works. A loan uses one action and lasts 1–100 turns. The host can offer goodwill or a one-time barter payment. Closing the final embassy returns all works between those nations. Existing worlds retain their original talent assignments.
 
-## 5B · Tourism
+## Tourism
 
 Natural beauty comes from relief, coasts, rivers, lakes, deltas and islands. Hospitality enables hosting. Visitors favor nearby destinations with appealing scenery, culture, health and security. Each turn visitors return home without consuming resources, spending currency or requiring embassies. Travel can improve happiness, trust and reputation and expose people to new disciplines. Exposure never grants proficiency. See Culture for the last turn's visits.
 
-## 5C · Learning
+## Learning
 
-Open Learn to start one study per turn using your action. Each study occupies 10% of the current population for ten turns. Studies in different subjects can overlap. Students still need food and do not produce goods. Completion releases the students and permanently adds one level. Repeat a subject to deepen mastery indefinitely.
+Open Learn to start one study per turn using Learning. Each study occupies 10% of the current population for ten turns. Studies in different subjects can overlap. Students still need food and do not produce goods. Completion releases the students and permanently adds one level. Repeat a subject to deepen mastery indefinitely.
 
 Independent study earns one knowledge point per turn. A more advanced embassy partner can teach through goodwill, barter or reciprocal instruction. Teaching preserves knowledge. Each learner supplies its own students. Instruction, travel exposure and Education can increase points earned per turn. All studies take the same ten turns.
 
-## 6 · Diplomatic Corps
+## Diplomatic Corps
 
 Select any nation and open its foreign minister's profile. Heads of state stay offscreen. Forty portraits are shuffled independently of cities and policy. Ministers receive gender-matched first names and independent surnames from international pools. The world seed preserves these assignments. Separate draws determine negotiating style, temperament, patience and candor. Appearance and names never enter decisions.
 
-Direct exchanges reveal traits and create a shared record. The profile keeps up to twelve recent entries. Rapport affects embassy and trade terms separately from national trust. Earlier saves start with empty diplomatic records. Ministers remain in office indefinitely in this release.
+Direct exchanges reveal traits and create a shared record. The profile keeps up to twelve recent entries. Rapport affects embassy and trade terms separately from national trust. Earlier saves start with empty diplomatic records.
 
-## 7 · Foreign aid
+## Foreign aid
 
 Choose another nation and open Foreign aid. One action delivers a one-time unconditional gift from current stock, including imports. No embassy is required. Food joins the recipient's food reserves. Other goods keep their resource names. The donor earns world reputation and both nations build trust and rapport. Computer nations with surplus food can help struggling embassy partners. Conditional offers remain under trade. Saved worlds, settings and generation are under World.
 
-## 8 · Cultural exchanges
+## Cultural exchanges
 
 Select a foreign nation and choose Cultural exchange. A joint festival uses one action and lasts five turns. Each nation can join one festival at a time, including without an embassy. Each presents a mastered art or local traditions. A new art gives lasting exposure for future study, never automatic mastery. Festivals strengthen trust and personal rapport and add three happiness during the event, subject to the arts ceiling. No goods or works change hands. Computer nations can hold festivals with one another.
 
@@ -98,7 +123,7 @@ Ministers rotate individually after the first 60–100 turns and in pairs when a
 
 Choose a nation and open Relations. An embassy enables a proposal for 20 turns of mutual protection. The pact adds eight security points up to the ceiling, with no stacking, and protects the shared border. Incoming proposals appear in Reports.
 
-Regional ownership now governs territorial disputes. See Regions below.
+Under **Relations**, allied nations at peace with mutual trust of at least 75 may propose federation. Both retain sovereignty. Protection continues until withdrawal or trust drops below 50. New studies earn one extra knowledge point per turn regardless of partner count. Leaving ends shared protection.
 
 ## Optional hourly play
 
@@ -114,6 +139,6 @@ On arrival settlers relocate from home regions without increasing the national p
 
 Zoom in for boundaries, then select land and expand Regions. Regions have population, terrain, local traditions, deposits and cohesion. Regional deposits add goods to national stores. National population changes are allocated proportionally among regions. A region carries its residents and their proportional share of the nation's inventory when it changes hands. Cohesion affects production, migration, and independence. Community support costs 20 food. A region can secede or be released independently.
 
-Embassy partners may exchange land or negotiate annexation for materials, food, or instruction plus food. Mutual trust of 75 and an active protection pact allow voluntary unification. A nation absorbed in full ceases to act. Its standing agreements end.
+Embassy partners may exchange land or negotiate annexation for materials, food, or instruction plus food. Mutual trust of 75 and an active protection pact allow a proposal. The invited nation evaluates whether a serious hardship warrants giving up independence. A nation absorbed in full ceases to act. Its standing agreements end.
 
 A territorial war puts two neighboring regions at risk for three turns. Use Relations for ceasefire negotiations or cession. Security, regional cohesion and chance influence the outcome. Either side may gain territory, or the border may hold. Conquest begins with low cohesion. There is no protected homeland. If your nation disappears, observe or select another nation and choose Lead. The world continues without a score or winner.
